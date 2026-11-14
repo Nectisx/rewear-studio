@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "REWEAR pour Vinted",
+  "version": "1.1.1",
+  "description": "Remplit le formulaire de vente Vinted et propose des réponses depuis REWEAR STUDIO. Vous cliquez vous-même sur Ajouter et Envoyer.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "action": { "default_title": "REWEAR pour Vinted : réglages", "default_popup": "options.html" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.vinted.fr/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

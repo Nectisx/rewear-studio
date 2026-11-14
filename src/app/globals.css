@@ -1,26 +1,195 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Palette reprise du thème sombre de Gentelella (MIT, Colorlib) : barre latérale sombre, accent sarcelle */
+  --color-ink-950: #0f1623;
+  --color-ink-900: #121a28;
+  --color-ink-850: #1a2332;
+  --color-ink-800: #1f2a3c;
+  --color-ink-750: #243044;
+  --color-ink-700: #2b384d;
+  --color-ink-600: #354359;
+  --color-ink-500: #415069;
+  --color-sidebar: #141d2b;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --color-fg: #e6ebf2;
+  --color-fg-muted: #b3bccb;
+  /* texte secondaire : au moins 5:1 sur les cartes (AA) */
+  --color-fg-subtle: #9ca5b4;
+  --color-silver: #d4dbe5;
+  --color-silver-dim: #9aa6b8;
+
+  --color-primary: #1abb9c;
+  --color-primary-dk: #169f85;
+  --color-primary-fg: #ffffff;
+
+  --color-ok: #8ee6b0;
+  --color-warn: #f4cf72;
+  --color-danger: #f6a6a6;
+
+  /* rayons plus nets, comme Gentelella (4/6/8 px) */
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
+
+  --animate-fade-up: fade-up 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade-in: fade-in 0.25s ease-out both;
+  --animate-pulse-soft: pulse-soft 1.8s ease-in-out infinite;
+  --animate-sheen: sheen 2.4s linear infinite;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes pulse-soft {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+  @keyframes sheen {
+    from {
+      background-position: -200% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
   }
 }
 
+:root {
+  color-scheme: dark;
+}
+
+html {
+  background: var(--color-ink-950);
+  -webkit-text-size-adjust: 100%;
+  --sidebar-w: 252px;
+  --sidebar-rail: 64px;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ink-950);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Fond uni, comme le tableau de bord Gentelella */
+.app-backdrop {
+  display: none;
+}
+
+/* cartes : séparées par le fond et l'espacement plus que par un trait */
+@utility card {
+  position: relative;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(255 255 255 / 0.045);
+  background: var(--color-ink-850);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+/* Ancien liseré argenté : neutralisé avec le thème Gentelella */
+@utility silver-edge {
+  isolation: auto;
+}
+
+@utility silver-text {
+  color: var(--color-fg);
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.15) transparent;
+}
+
+@utility checker {
+  background-color: #1b1b20;
+  background-image:
+    linear-gradient(45deg, #232329 25%, transparent 25%),
+    linear-gradient(-45deg, #232329 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #232329 75%),
+    linear-gradient(-45deg, transparent 75%, #232329 75%);
+  background-size: 18px 18px;
+  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+}
+
+@utility safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+::selection {
+  background: rgb(26 187 156 / 0.35);
+}
+
+/* Barres fixées en bas : décalées de la barre latérale sur grand écran */
+.shell-fixed-bottom {
+  left: 0;
+}
+@media (min-width: 1024px) {
+  .shell-fixed-bottom {
+    left: var(--shell-left, 0px);
+  }
+}
+
+@layer base {
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+    letter-spacing: inherit;
+  }
+
+  /* iOS : pas de zoom automatique sur les champs de saisie */
+  @media (max-width: 640px) {
+    input:not([type="range"]):not([type="checkbox"]),
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

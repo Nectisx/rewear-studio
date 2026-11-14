@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>REWEAR pour Vinted</title>
+    <style>
+      body { font: 14px/1.5 system-ui, sans-serif; margin: 0; padding: 18px; width: 340px; background: #0f1623; color: #e6ebf2; }
+      h1 { font-size: 16px; margin: 0 0 4px; }
+      p { margin: 6px 0; color: #b3bccb; font-size: 13px; }
+      label { display: block; margin-top: 12px; font-size: 12px; color: #b3bccb; }
+      input { width: 100%; box-sizing: border-box; margin-top: 4px; height: 36px; border-radius: 6px; border: 1px solid #354359; background: #1a2332; color: #e6ebf2; padding: 0 10px; font: inherit; }
+      button { margin-top: 14px; height: 36px; padding: 0 14px; border: 0; border-radius: 6px; background: #1abb9c; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+      button.ghost { background: transparent; border: 1px solid #354359; color: #b3bccb; margin-left: 6px; }
+      #status { margin-top: 12px; min-height: 20px; font-size: 13px; }
+      .ok { color: #1abb9c; } .ko { color: #ffb4a8; }
+      ol { padding-left: 18px; color: #b3bccb; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h1>REWEAR pour Vinted</h1>
+    <p>Remplit le formulaire de vente et propose des réponses. Vous cliquez vous-même sur « Ajouter » et « Envoyer ».</p>
+    <label>Adresse de REWEAR sur ce PC<input id="url" placeholder="http://localhost:3000" spellcheck="false" /></label>
+    <label>Jeton (REWEAR › Réglages › IA et services › Extension Chrome)<input id="token" type="password" placeholder="rwx_…" spellcheck="false" autocomplete="off" /></label>
+    <button id="save">Enregistrer et tester</button><button id="open" class="ghost">Ouvrir REWEAR</button>
+    <div id="status" role="status"></div>
+    <ol>
+      <li>Dans REWEAR, créez le jeton et collez-le ici.</li>
+      <li>Sur vinted.fr, ouvrez « Vendre » : le panneau REWEAR apparaît en bas à droite.</li>
+    </ol>
+    <script src="options.js"></script>
+  </body>
+</html>

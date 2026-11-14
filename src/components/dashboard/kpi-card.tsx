@@ -1,0 +1,92 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import clsx from "clsx";
+import { computeKpis, PERIOD_LABELS, type Period } from "@/lib/kpi";
+import { euros } from "@/lib/stock";
+import { useStudio } from "@/lib/client/store";
+
+const pct = (n: number | null) => (n === null ? "—" : `${Math.round(n * 100)} %`);
+
+/** Chiffres clés : ventes, marge, délai, marques. */
+export function KpiCard() {
+  const ready = useStudio((s) => s.ready);
+  const articles = useStudio((s) => s.articles);
+  const [period, setPeriod] = useState<Period>("30j");
+  const list = useMemo(() => Object.values(articles), [articles]);
+  // calculés seulement une fois le stock chargé (jamais pendant le rendu serveur : ils lisent l'heure)
+  const k = useMemo(() => (ready ? computeKpis(list, period) : null), [ready, list, period]);
+  const active = list.some((a) => !a.demo && a.stock && a.stock.stage !== "atelier");
+  // les alertes et notifications vivent dans « À faire » et sous la cloche ; ici, seulement les chiffres
+  if (!ready || !k || !active) return null;
+
+  const tiles: { label: string; value: string; hint?: string; testId?: string }[] = [
+    { label: "Chiffre d'affaires", value: euros(k.revenue), hint: `${k.sales} vente${k.sales > 1 ? "s" : ""}`, testId: "kpi-revenue" },
+    { label: "Marge brute", value: euros(k.margin), hint: k.marginKnown < k.sales ? `${k.marginKnown}/${k.sales} ventes avec prix d'achat` : k.revenue ? `${Math.round((k.margin / k.revenue) * 100)} % du CA` : undefined, testId: "kpi-margin" },
+    { label: "Taux de vente", value: pct(k.sellThrough), hint: "vendus / (vendus + en ligne)", testId: "kpi-sellthrough" },
+    { label: "Délai moyen avant vente", value: k.avgDaysToSell === null ? "—" : `${String(k.avgDaysToSell).replace(".", ",")} j`, hint: "de la mise en ligne à la vente", testId: "kpi-days" },
+    { label: "En ligne", value: String(k.online), hint: k.onlineValue ? `${euros(k.onlineValue)} affichés` : undefined },
+    { label: "Stock immobilisé", value: euros(k.tiedUp), hint: "prix d'achat des invendus" },
+  ];
+
+  return (
+    <section aria-labelledby="kpi-title" className="card p-5 md:col-span-6" data-testid="kpi-card">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="kpi-title" className="text-[14px] font-semibold text-white">
+          Chiffres clés
+        </h2>
+        <div role="radiogroup" aria-label="Période" className="flex gap-1">
+          {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="radio"
+              aria-checked={period === p}
+              onClick={() => setPeriod(p)}
+              className={clsx("focus-ring h-8 rounded-full px-3 text-[12px]", period === p ? "bg-primary text-white" : "text-fg-muted hover:bg-white/[0.06] hover:text-fg")}
+            >
+              {PERIOD_LABELS[p]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {tiles.map((t) => (
+          <div key={t.label} className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+            <dt className="text-[11px] text-fg-subtle">{t.label}</dt>
+            <dd className="mt-1 text-xl font-semibold tabular-nums tracking-tight" data-testid={t.testId}>
+              {t.value}
+            </dd>
+            {t.hint && <dd className="mt-0.5 text-[10.5px] leading-tight text-fg-subtle">{t.hint}</dd>}
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-5">
+        <div>
+          <h3 className="text-xs font-medium text-fg-muted">Marques qui se vendent le mieux</h3>
+          {k.topBrands.length ? (
+            <ol className="mt-2 grid gap-1.5" data-testid="top-brands">
+              {k.topBrands.map((b, i) => (
+                <li key={b.brand} className="flex items-center justify-between gap-3 text-[13px]">
+                  <span className="min-w-0 truncate">
+                    <span className="mr-2 text-fg-subtle tabular-nums">{i + 1}.</span>
+                    {b.brand}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-fg-muted">
+                    {b.sales} vente{b.sales > 1 ? "s" : ""} · {euros(b.revenue)}
+                    {b.avgDays !== null && ` · ${String(b.avgDays).replace(".", ",")} j`}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="mt-2 text-[13px] text-fg-subtle">Pas encore de vente sur la période.</p>
+          )}
+        </div>
+
+      </div>
+    </section>
+  );
+}
