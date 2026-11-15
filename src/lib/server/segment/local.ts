@@ -27,13 +27,13 @@ export interface LocalModelSpec {
  * U²-Net 0,6 à 0,8 s par photo ; BiRefNet-lite 512 environ 5 s et 1,7 Go de mémoire, rendu équivalent.
  * BiRefNet-lite 1024 dépasse 6 Go : écarté.
  */
-export const LOCAL_MODELS: LocalModelSpec[] = [
+const LOCAL_MODELS: LocalModelSpec[] = [
   { id: "u2net", file: "u2net.onnx", label: "U²-Net", size: 320, mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], post: "minmax", license: "Apache-2.0" },
   { id: "birefnet-lite-512", file: "birefnet-lite-512.onnx", label: "BiRefNet-lite 512", size: 512, mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], post: "sigmoid", license: "MIT" },
   { id: "isnet", file: "isnet-general-use.onnx", label: "IS-Net", size: 1024, mean: [0.485, 0.456, 0.406], std: [1, 1, 1], post: "minmax", license: "code Apache-2.0, poids sans licence explicite" },
 ];
 
-export function modelsDir() {
+function modelsDir() {
   return process.env.LOCAL_MODELS_DIR?.trim() || path.join(/* turbopackIgnore: true */ process.cwd(), "models");
 }
 

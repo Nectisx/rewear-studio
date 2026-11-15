@@ -1,7 +1,7 @@
 "use client";
 
 import type { SaleStage, StockInfo } from "../types";
-import { nextRef, stockOf, withStage } from "../stock";
+import { stockOf, withStage } from "../stock";
 import { updateArticle, useStudio } from "./store";
 
 export function updateStock(id: string, patch: Partial<StockInfo>) {
@@ -30,9 +30,5 @@ export function knownLocations(): string[] {
 export function refTaken(id: string, ref: string) {
   const r = ref.trim().toLowerCase();
   return !!r && Object.values(useStudio.getState().articles).some((a) => a.id !== id && a.stock?.ref.trim().toLowerCase() === r);
-}
-
-export function freshRef() {
-  return nextRef(Object.values(useStudio.getState().articles).map((a) => a.stock?.ref ?? ""));
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ANALYSIS_MAX_EDGE, ANALYSIS_MAX_PHOTOS, CONDITIONS, ROLE_LABELS, ROLE_ORDER } from "../constants";
+import { ANALYSIS_MAX_EDGE, ANALYSIS_MAX_PHOTOS, ANALYSIS_OVERVIEW_EDGE, CLOSEUP_ROLES, CONDITIONS, ROLE_LABELS, ROLE_ORDER } from "../constants";
 import { buildFacts, factsKey, unconfirmedUsed } from "../listing/facts";
 import { composeListing, hasEnoughFacts } from "../listing/compose";
 import type { AnalysisResult, AnalyzedField, Article, DescriptionLength, FieldKey, ListingTexts, Photo, WriteResult } from "../types";
@@ -39,13 +39,12 @@ async function photosForAnalysis(photos: Photo[]) {
     .sort((a, b) => ROLE_PRIORITY[a.p.role] - ROLE_PRIORITY[b.p.role] || a.index - b.index)
     .slice(0, ANALYSIS_MAX_PHOTOS)
     .sort((a, b) => a.index - b.index);
-  // budget : ~3,4 Mo en base64 au total (limite Vercel 4,5 Mo)
-  const edge = picked.length > 6 ? 896 : ANALYSIS_MAX_EDGE;
+  // gros plans en 1024 px pour lire les étiquettes, vues d'ensemble en 768 px (moins cher, suffisant)
   const out = [];
   const idByIndex: Record<number, string> = {};
   for (const { p, index } of picked) {
     const src = await getSource(p.workKey);
-    const small = resizeTo(src, edge);
+    const small = resizeTo(src, CLOSEUP_ROLES.includes(p.role) ? ANALYSIS_MAX_EDGE : ANALYSIS_OVERVIEW_EDGE);
     const blob = await canvasToBlob(small, "image/jpeg", 0.84);
     out.push({ index, role: p.role, mediaType: "image/jpeg", data: await blobToBase64(blob) });
     idByIndex[index] = p.id;
@@ -53,7 +52,7 @@ async function photosForAnalysis(photos: Photo[]) {
   return { photos: out, idByIndex };
 }
 
-export function mergeAnalysis(a: Article, r: AnalysisResult, source: "ia" | "exemple", idByIndex: Record<number, string> = {}) {
+function mergeAnalysis(a: Article, r: AnalysisResult, source: "ia" | "exemple", idByIndex: Record<number, string> = {}) {
   const keys = ["type", "marque", "taille", "couleur", "matiere", "coupe", "etat"] as const satisfies readonly FieldKey[];
   for (const k of keys) {
     const cur = a.fields[k];
@@ -78,7 +77,8 @@ export function mergeAnalysis(a: Article, r: AnalysisResult, source: "ia" | "exe
     ...confirmed,
     ...r.defauts
       .filter((d) => d.description.trim() && !known.has(d.description.trim().toLowerCase()))
-      .map((d) => ({ id: uid("d_"), text: d.description.trim(), photo: d.photo, status: "suggested" as const, source })),
+      // un numéro de photo qui ne correspond à aucune photo envoyée est écarté (sinon « visible sur la photo 7 » pour 5 photos)
+      .map((d) => ({ id: uid("d_"), text: d.description.trim(), photo: d.photo && (source === "exemple" || idByIndex[d.photo]) ? d.photo : null, status: "suggested" as const, source })),
   ];
   if (r.defauts.length) a.noDefectConfirmed = false;
   a.analysis = {

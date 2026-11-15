@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import type { Article } from "../types";
 import type { VintedProMapping, VpiOntology } from "../vinted/types";
-import { emptyMapping, mappingOf, packageOptions, photosSignature, sizeOptions, suggestByTitle, suggestCatalog } from "../vinted/pro";
+import { mappingOf, packageOptions, photosSignature, sizeOptions, suggestByTitle, suggestCatalog } from "../vinted/pro";
 import { articlePhotos, flushNow, getArticle, updateArticle, useStudio } from "./store";
 import { putBlob } from "./db";
 import { exportPhotoBlob } from "./export";
@@ -81,5 +81,3 @@ export async function prepareVintedPhotos(articleId: string, onProgress?: (done:
   await flushNow();
   return out.length;
 }
-
-export const proMappingOrEmpty = (a: Article | null) => (a ? mappingOf(a) : emptyMapping());

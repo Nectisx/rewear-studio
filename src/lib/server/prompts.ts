@@ -68,7 +68,7 @@ export const ANALYSIS_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-export const ANALYSIS_SYSTEM = `Tu aides un particulier à préparer une annonce Vinted. Tu observes les photos d'UN SEUL article de seconde main et tu relèves uniquement ce qui est réellement visible.
+export const ANALYSIS_SYSTEM = `Tu aides un vendeur professionnel de seconde main, qui a un gros stock, à préparer une annonce Vinted. Tu observes les photos d'UN SEUL article et tu relèves uniquement ce qui est réellement visible.
 
 Règles strictes :
 - Réponds en français. Valeurs courtes, sans phrase commerciale.

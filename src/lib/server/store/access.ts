@@ -1,6 +1,7 @@
 import "server-only";
 import { networkInterfaces } from "node:os";
 import { hashToken, randomToken, store } from "./db";
+import { readCookie } from "../cookies";
 
 /**
  * Qui parle au serveur ?
@@ -25,14 +26,6 @@ export function peerOf(req: Request): Peer {
     return { managed: false };
   }
   return { managed: true, address: h, local: LOCAL.has(h) };
-}
-
-function readCookie(req: Request, name: string) {
-  for (const part of (req.headers.get("cookie") ?? "").split(";")) {
-    const [k, ...v] = part.trim().split("=");
-    if (k === name) return decodeURIComponent(v.join("="));
-  }
-  return null;
 }
 
 export interface Device {

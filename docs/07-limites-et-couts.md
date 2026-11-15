@@ -1,4 +1,4 @@
-# Limites et coûts — 11 novembre 2026
+# Limites et coûts — 11 novembre 2026 (mis à jour le 15 novembre)
 
 Prix relevés sur les pages officielles le 11 novembre 2026 (détail et liens dans `04-comparatif-ia.md`). Ils peuvent changer : la facture du fournisseur fait foi.
 
@@ -41,7 +41,7 @@ Les montants Claude reposent sur une hypothèse de tokens par image qui reste à
 ## Limites connues
 
 **Détourage**
-- Le modèle local ne tourne pas sur un hébergement serverless (Vercel) : binaires natifs et modèle de 176 Mo. Il faut un PC ou un serveur Node classique.
+- Le modèle local demande un PC ou un serveur Node classique (binaires natifs, modèle de 176 Mo). L'app est prévue pour tourner sur le PC.
 - Sur un PC modeste, compter environ 0,7 s par photo avec U²-Net (mesuré sur un Ryzen 5 5600G) et 2,3 s pour la première, chargement du modèle compris.
 - La qualité dépend du masque : vérifier cordons, franges et zones transparentes avec la vue « Retiré ».
 - Les poids U²-Net sont publiés avec un code Apache-2.0, sans licence séparée pour les poids. Pour une licence explicite, utiliser BiRefNet-lite 512 (MIT).
@@ -51,7 +51,11 @@ Les montants Claude reposent sur une hypothèse de tokens par image qui reste à
 - Repassage et scènes sont génératifs : un logo, une couleur ou un défaut peut être altéré. L'export de ces photos est bloqué tant qu'elles ne sont pas comparées et validées.
 
 **Données**
-- Avec `npm run start`, le stock est sur le PC (`data/`) et partagé avec les téléphones reliés par QR code. Sauvegardez ce dossier : une panne de disque fait tout perdre.
+- Avec `npm run start`, le stock est sur le PC (`data/`) et partagé avec les téléphones reliés par QR code. La sauvegarde automatique (une fois par jour) ne protège d'une panne du disque que si son dossier est sur un autre disque ; l'app prévient sinon.
+- La restauration remplace toute la base par la copie choisie (après une copie de sécurité de l'état actuel) : ce qui a été fait depuis la sauvegarde est perdu.
+- Une suppression d'article peut être annulée pendant 10 secondes ; si l'onglet est fermé avant, rien n'est effacé.
+- Les conversations d'acheteurs sans message depuis 180 jours sont effacées une fois par jour (durée fixe pour l'instant).
+- La page Stock affiche 60 articles à la fois, mais tout le stock reste chargé dans le navigateur au démarrage (environ 4 Mo pour 1 500 articles) : au-delà de quelques milliers d'articles, il faudra des requêtes côté serveur.
 - Deux appareils qui modifient le même article en même temps : la dernière modification l'emporte (sauf l'étape de vente posée par le moteur Vinted, protégée).
 - Le compteur de consommation est propre à l'appareil et indicatif ; les réponses Claude de la messagerie (côté PC) n'y figurent pas.
 
@@ -60,7 +64,7 @@ Les montants Claude reposent sur une hypothèse de tokens par image qui reste à
 - La détection de la main n'a été testée que sur des images de synthèse.
 
 **Téléphone sur le même Wi-Fi**
-- Fonctionne en mode production uniquement (`npm run start`), après appairage par QR code. Le pare-feu Windows doit autoriser Node.js sur les réseaux privés.
+- Fonctionne en mode production uniquement (`npm run start`), après appairage par QR code. L'accès Wi-Fi est fermé par défaut : il s'ouvre quand vous créez un QR code et se referme d'un clic. Le pare-feu Windows doit autoriser Node.js sur les réseaux privés.
 - Liaison en http sur le réseau local (pas de certificat) : à éviter sur un Wi-Fi public.
 - En http (sans certificat), le partage natif et le presse-papiers moderne ne sont pas disponibles ; la copie passe par un repli, et le téléchargement reste possible.
 
@@ -71,7 +75,7 @@ Les montants Claude reposent sur une hypothèse de tokens par image qui reste à
 - Relance des favoris sur un compte réel : l'app ne sait pas qui a mis un article en favori (ni l'API officielle, ni le mode assisté ne le donnent). Elle se base sur le nombre de favoris que vous saisissez sur la fiche et prépare le prix et le message ; l'envoi se fait sur vinted.fr.
 - « Tout publier » et « Programmer » sur un compte classique : à l'heure prévue, une tâche et une notification, pas de publication automatique.
 - Bordereaux d'un coup : seulement avec l'API officielle (PDF de Vinted) ou le simulateur (fictifs). Le ZIP n'a été testé que contre le faux serveur.
-- Extension Chrome d'assistance : elle remplit, vous cliquez. Catégorie, marque, taille, état, couleur et matière restent à choisir dans les listes de Vinted : les sélectionner demanderait des clics simulés dans l'interface de Vinted, que l'extension s'interdit. Elle ne retire jamais une photo déjà déposée. Testée sur une copie des champs de vinted.fr (relevés le 13 novembre 2026), pas sur le site : si Vinted modifie sa page, un champ peut ne plus être rempli (le panneau le dit). Chrome sur ordinateur uniquement, sur le PC où tourne REWEAR.
+- Extension Chrome d'assistance : elle remplit (ou, en mode copier-coller, vous collez), vous cliquez. En mode remplissage, les champs sont écrits par script, ce que Vinted peut techniquement repérer. Le lien entre une conversation et l'article passe par le numéro de l'annonce, noté au moment de « C'est publié » sur la page de l'annonce : pour une annonce publiée avant, l'extension retombe sur le titre, seulement s'il est unique. Catégorie, marque, taille, état, couleur et matière restent à choisir dans les listes de Vinted : les sélectionner demanderait des clics simulés dans l'interface de Vinted, que l'extension s'interdit. Elle ne retire jamais une photo déjà déposée. Testée sur une copie des champs de vinted.fr (relevés le 13 novembre 2026), pas sur le site : si Vinted modifie sa page, un champ peut ne plus être rempli (le panneau le dit). Chrome sur ordinateur uniquement, sur le PC où tourne REWEAR.
 - Compte classique : aucune action automatique (publication, republication, messages, offres). Les conditions de Vinted interdisent les outils externes et les robots ; l'app prépare, vous agissez sur vinted.fr.
 - Le simulateur est fictif mais change l'étape de vos vrais articles ; « Effacer la simulation » remet tout comme avant.
 - Catégories : libellés relevés sur vinted.fr le 11 novembre 2026, à reconfirmer si Vinted change son arborescence ; rayon Enfants à choisir dans Vinted.

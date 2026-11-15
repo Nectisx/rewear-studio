@@ -1,8 +1,8 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import clsx from "clsx";
-import { Dialog as RDialog, AlertDialog as RAlert, Slider as RSlider, Switch as RSwitch, ToggleGroup, Tooltip as RTooltip } from "radix-ui";
+import { Dialog as RDialog, AlertDialog as RAlert, Slider as RSlider, Switch as RSwitch, ToggleGroup } from "radix-ui";
 import { X } from "lucide-react";
 import { Button } from "./button";
 
@@ -199,17 +199,29 @@ export function Toggle({
   hint?: ReactNode;
   disabled?: boolean;
 }) {
+  // l'explication reste lisible quand le réglage est indisponible (c'est elle qui dit pourquoi) ;
+  // elle est reliée à l'interrupteur comme description, pour ne pas allonger son nom
+  const hintId = useId();
+  const labelId = useId();
   return (
-    <label className={clsx("flex cursor-pointer items-start justify-between gap-4 py-1", disabled && "cursor-not-allowed opacity-50")}>
+    <label className={clsx("flex cursor-pointer items-start justify-between gap-4 py-1", disabled && "cursor-not-allowed")}>
       <span className="min-w-0">
-        <span className="block text-sm text-fg">{label}</span>
-        {hint ? <span className="mt-0.5 block text-xs leading-relaxed text-fg-subtle">{hint}</span> : null}
+        <span id={labelId} className={clsx("block text-sm", disabled ? "text-fg-muted" : "text-fg")}>
+          {label}
+        </span>
+        {hint ? (
+          <span id={hintId} className="mt-0.5 block text-xs leading-relaxed text-fg-subtle">
+            {hint}
+          </span>
+        ) : null}
       </span>
       <RSwitch.Root
         checked={checked}
         onCheckedChange={onChange}
         disabled={disabled}
-        className="focus-ring relative mt-0.5 h-6 w-10 shrink-0 rounded-full border border-white/10 bg-white/10 transition-colors data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+        aria-labelledby={labelId}
+        aria-describedby={hint ? hintId : undefined}
+        className="focus-ring relative mt-0.5 h-6 w-10 shrink-0 rounded-full border border-white/10 bg-white/10 transition-colors disabled:opacity-40 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
       >
         <RSwitch.Thumb className="block size-[18px] translate-x-[2px] rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[18px]" />
       </RSwitch.Root>
@@ -217,26 +229,10 @@ export function Toggle({
   );
 }
 
-export function Tip({ content, children }: { content: ReactNode; children: ReactNode }) {
-  return (
-    <RTooltip.Root delayDuration={250}>
-      <RTooltip.Trigger asChild>{children}</RTooltip.Trigger>
-      <RTooltip.Portal>
-        <RTooltip.Content
-          sideOffset={6}
-          className="z-[60] max-w-64 rounded-xl border border-white/10 bg-ink-750 px-3 py-2 text-xs leading-relaxed text-fg shadow-xl data-[state=delayed-open]:animate-fade-in"
-        >
-          {content}
-        </RTooltip.Content>
-      </RTooltip.Portal>
-    </RTooltip.Root>
-  );
-}
-
 export function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 id={id} className="text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-subtle">
+      <h2 id={id} className="shrink-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-subtle">
         {children}
       </h2>
       {action}

@@ -56,7 +56,7 @@ export function DeviceList({ refreshKey = 0 }: { refreshKey?: number }) {
   return (
     <ul className="grid gap-1.5" aria-label="Appareils reliés">
       {devices.map((d) => (
-        <li key={d.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+        <li key={d.id} className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
           <span className="flex min-w-0 items-center gap-2.5">
             <Smartphone className="size-4 shrink-0 text-fg-muted" aria-hidden />
             <span className="min-w-0">
@@ -72,6 +72,66 @@ export function DeviceList({ refreshKey = 0 }: { refreshKey?: number }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+interface NetStatus {
+  managed: boolean;
+  lan: boolean;
+  forced: "on" | "off" | "adresse" | null;
+  addresses: string[];
+}
+
+/**
+ * Accès depuis le Wi-Fi : fermé par défaut, ouvert quand on relie un téléphone, refermable ici.
+ * Fermé, l'app n'écoute que ce PC : rien n'est visible des autres appareils du réseau.
+ */
+export function LanAccess({ refreshKey = 0 }: { refreshKey?: number }) {
+  const [st, setSt] = useState<NetStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/network", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { status: null }))
+      .then((j: { status: NetStatus | null }) => alive && setSt(j.status))
+      .catch(() => alive && setSt(null));
+    return () => {
+      alive = false;
+    };
+  }, [refreshKey]);
+
+  if (!st || !st.managed) return null;
+  async function set(lan: boolean) {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/network", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lan }) });
+      const j = (await r.json()) as { status: NetStatus | null };
+      if (r.ok) {
+        setSt(j.status);
+        toast.success(lan ? "Accès depuis le Wi-Fi ouvert." : "Accès depuis le Wi-Fi fermé : seul ce PC peut ouvrir REWEAR.");
+      } else toast.error("Réglage impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2" data-testid="lan-access">
+      <span className="min-w-0 text-xs leading-relaxed text-fg-muted">
+        <strong className="font-medium text-fg">Accès depuis le Wi-Fi : {st.lan ? "ouvert" : "fermé"}</strong>
+        <br />
+        {st.forced
+          ? "Imposé au lancement de l'app (REWEAR_LAN)."
+          : st.lan
+            ? "Les téléphones reliés peuvent joindre le PC. Fermez-le sur un Wi-Fi public."
+            : "Seul ce PC peut ouvrir REWEAR. Relier un téléphone l'ouvre."}
+      </span>
+      {!st.forced && (
+        <Button size="sm" variant="secondary" loading={busy} onClick={() => void set(!st.lan)} data-testid="lan-toggle">
+          {st.lan ? "Fermer" : "Ouvrir"}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -167,6 +227,9 @@ export function PhoneLinkDialog({ open, onOpenChange, received }: { open: boolea
       <div className="mt-6">
         <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-subtle">Appareils reliés</h3>
         <DeviceList refreshKey={gen + (open ? 1 : 0) + (received ?? 0)} />
+        <div className="mt-3">
+          <LanAccess refreshKey={gen + (pair ? 1 : 0)} />
+        </div>
       </div>
     </Dialog>
   );

@@ -133,7 +133,7 @@ export function VintedSection({ article }: { article: Article }) {
           rows={3}
           placeholder="Collez le texte d'une recherche Vinted (articles vendus ou en vente), ou un prix par ligne."
           data-testid="comparables"
-          className="focus-ring scrollbar-thin w-full resize-y rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] leading-relaxed placeholder:text-fg-subtle"
+          className="focus-ring scrollbar-thin w-full resize-y rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] leading-relaxed placeholder:text-fg-subtle"
         />
         <p className="text-[11px] text-fg-subtle" data-testid="comparables-read">
           {parsed.length

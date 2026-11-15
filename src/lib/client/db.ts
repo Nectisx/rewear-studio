@@ -2,7 +2,7 @@ import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Article, Photo, Preset, Scene } from "../types";
 import { photoBlobKeys } from "../photo-keys";
 
-export { photoBlobKeys };
+;
 
 /**
  * Persistance des articles, photos et fichiers.
@@ -58,7 +58,7 @@ async function fetchStatus(): Promise<StatusResponse | null> {
 }
 
 /** Détermine (une fois) où sont enregistrées les données. */
-export function detectStorage(): Promise<StorageInfo> {
+function detectStorage(): Promise<StorageInfo> {
   if (info) return Promise.resolve(info);
   if (!detecting) {
     detecting = (async () => {
@@ -78,7 +78,7 @@ export function storageInfo() {
 }
 
 /** Rafraîchit les chiffres d'occupation (mode PC). */
-export async function refreshStorageInfo(): Promise<StorageInfo | null> {
+async function refreshStorageInfo(): Promise<StorageInfo | null> {
   if (info?.mode !== "pc") return info;
   const s = await fetchStatus();
   if (s?.enabled && s.authorized) info = { ...info, usage: s.usage ?? null, dataDir: s.dataDir ?? info.dataDir };
@@ -162,7 +162,7 @@ interface Schema extends DBSchema {
 
 let dbPromise: Promise<IDBPDatabase<Schema>> | null = null;
 
-export function db() {
+function db() {
   if (!dbPromise) {
     dbPromise = openDB<Schema>("rewear-studio", 2, {
       upgrade(d, oldVersion) {

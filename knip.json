@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "extension/background.js",
+    "extension/content.js",
+    "extension/options.js",
+    "scripts/*.mjs",
+    "tests/unit/**/*.test.ts"
+  ],
+  "ignoreBinaries": [
+    "python3"
+  ],
+  "ignoreDependencies": [
+    "@tailwindcss/turbopack"
+  ],
+  "rules": {
+    "types": "off"
+  }
+}

@@ -96,7 +96,7 @@ export function categoryFor(type: string, rayon: Rayon | null, extra = ""): stri
 }
 
 /** Chemin complet tel qu'on le retrouve dans le menu de Vinted. */
-export function categoryPath(rayon: Rayon | null, rubrique: string | null): string | null {
+function categoryPath(rayon: Rayon | null, rubrique: string | null): string | null {
   if (!rayon || !rubrique) return null;
   if (rayon === "Enfants") return null; // arborescence par âge et par sexe : à choisir dans Vinted
   return `${rayon} › Vêtements › ${rubrique}`;

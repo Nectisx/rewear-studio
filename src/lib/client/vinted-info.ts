@@ -60,7 +60,7 @@ export function setAskingPrice(id: string, price: number | null) {
 const rubric = (path: string | null) => (path ? path.split(" › ").slice(2).join(" › ") : "");
 
 /** Comparables : annonces collées + ventes passées de la même rubrique (même marque : poids double). */
-export function comparablesFor(a: Article, all: Record<string, Article> = useStudio.getState().articles): Comparable[] {
+function comparablesFor(a: Article, all: Record<string, Article> = useStudio.getState().articles): Comparable[] {
   const out: Comparable[] = parseComparables(a.pricing?.comparablesText ?? "").map((price) => ({ price, source: "colle" as const, weight: 1 }));
   const myRubric = rubric(categoryInfo(a).value);
   const myBrand = normalizeText(a.fields.marque.value).trim();

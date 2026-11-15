@@ -1,10 +1,42 @@
 import { connection } from "next/server";
-import { extGuard } from "@/lib/server/ext";
+import { EXT_API_VERSION, extGuard } from "@/lib/server/ext";
 import { allArticles, getSettings, listings, tasks } from "@/lib/server/vinted/db";
 import { mappingOf, photosSignature, proDescription, proTitle } from "@/lib/vinted/pro";
 import { photosOfArticle } from "@/lib/server/store/db";
-import type { Photo } from "@/lib/types";
-import { categoryFor } from "@/lib/listing/category";
+import type { Article, Photo } from "@/lib/types";
+import { suggestCategory } from "@/lib/listing/category";
+
+const conf = (f: { status: string; value: string }) => (f.status === "confirmed" ? f.value.trim() : "");
+
+/** Ce qui se choisit à la main dans les listes de Vinted : le panneau le rappelle, avec un bouton « Copier ». */
+function hintsOf(a: Article) {
+  const own = a.vinted?.category ?? null;
+  return {
+    // chemin complet tel qu'il apparaît dans le menu de Vinted (Hommes › Vêtements › Shorts › Shorts en jean)
+    categorie: own ?? suggestCategory(a.fields.type.value, a.vinted?.rayon ?? null, a.fields.details.value) ?? "",
+    categorieConfirmee: !!own && !!a.vinted?.categoryConfirmed,
+    marque: conf(a.fields.marque),
+    taille: conf(a.fields.taille),
+    etat: conf(a.fields.etat),
+    couleur: conf(a.fields.couleur),
+    matiere: conf(a.fields.matiere),
+  };
+}
+
+/** Photos préparées (clés), dans l'ordre demandé ; vide si elles ont changé depuis leur préparation. */
+function preparedPhotos(a: Article, order?: string[]) {
+  const m = mappingOf(a);
+  const byId = new Map(photosOfArticle<Photo>(a.id).map((p) => [p.id, p]));
+  const kept = a.photoIds.map((id) => byId.get(id)).filter((p): p is Photo => !!p && p.includeInExport);
+  // photos préparées avant une retouche, un changement de fond ou d'ordre : elles ne sont plus proposées
+  const stale = m.photos.length > 0 && !!m.photosSig && m.photosSig !== photosSignature(a, kept);
+  let photos = m.photos;
+  if (order?.length) {
+    const rank = (id: string) => (order.indexOf(id) < 0 ? 999 : order.indexOf(id));
+    photos = [...photos].sort((x, y) => rank(x.photoId) - rank(y.photoId));
+  }
+  return { kept, stale, keys: stale ? [] : photos.map((p) => p.key) };
+}
 
 /** Articles à poster, pour l'extension : textes, prix, rappels à choisir sur Vinted, photos préparées. */
 export async function GET(req: Request) {
@@ -12,7 +44,6 @@ export async function GET(req: Request) {
   const blocked = extGuard(req);
   if (blocked) return blocked;
   const s = getSettings();
-  const conf = (f: { status: string; value: string }) => (f.status === "confirmed" ? f.value.trim() : "");
   const pending = new Set(tasks.all().filter((t) => t.status === "a_faire" && t.kind === "publier").map((t) => t.articleId));
   const mine = allArticles().filter((a) => !a.demo);
   // ce qui manque pour qu'un article de l'atelier soit proposé : l'extension le dit au lieu d'un panneau vide
@@ -29,11 +60,7 @@ export async function GET(req: Request) {
     .sort((x, y) => Number(y.status === "pret") - Number(x.status === "pret") || (x.stock?.ref ?? "").localeCompare(y.stock?.ref ?? "", "fr", { numeric: true }))
     .slice(0, 200)
     .map((a) => {
-      const m = mappingOf(a);
-      const byId = new Map(photosOfArticle<Photo>(a.id).map((p) => [p.id, p]));
-      const kept = a.photoIds.map((id) => byId.get(id)).filter((p): p is Photo => !!p && p.includeInExport);
-      // photos préparées avant une retouche, un changement de fond ou d'ordre : elles ne sont plus proposées
-      const stale = m.photos.length > 0 && !!m.photosSig && m.photosSig !== photosSignature(a, kept);
+      const { kept, stale, keys } = preparedPhotos(a);
       const issues: string[] = [];
       if (a.status !== "pret") issues.push("article encore « À compléter » dans REWEAR");
       if (kept[0] && ["etiquette", "detail", "defaut", "logo"].includes(kept[0].role)) issues.push("la photo principale est un gros plan : mettez une vue d'ensemble en premier");
@@ -47,18 +74,39 @@ export async function GET(req: Request) {
         description: proDescription(a),
         price: a.pricing!.askingPrice,
         // à choisir vous-même dans les listes de Vinted
-        hints: {
-          categorie: a.vinted?.category ?? categoryFor(a.fields.type.value, a.vinted?.rayon ?? null) ?? "",
-          marque: conf(a.fields.marque),
-          taille: conf(a.fields.taille),
-          etat: conf(a.fields.etat),
-          couleur: conf(a.fields.couleur),
-          matiere: conf(a.fields.matiere),
-        },
-        photos: stale ? [] : m.photos.map((p) => p.key),
+        hints: hintsOf(a),
+        photos: keys,
         photosStale: stale,
         issues,
       };
     });
-  return Response.json({ mode: s.account.linked ? s.connector : null, articles, waiting, online });
+  // republication assistée : les tâches « republier » ouvertes, avec le titre retouché et les photos dans le nouvel ordre
+  const republish = tasks
+    .all()
+    .filter((t) => t.status === "a_faire" && t.kind === "republier" && t.articleId)
+    .slice(0, 50)
+    .flatMap((t) => {
+      const a = mine.find((x) => x.id === t.articleId);
+      if (!a) return [];
+      const p = t.payload as { title?: string; price?: number; photoOrder?: string[]; republishOf?: string | null };
+      const old = p.republishOf ? listings.get(p.republishOf) : null;
+      const { stale, keys } = preparedPhotos(a, p.photoOrder);
+      return [
+        {
+          taskId: t.id,
+          id: a.id,
+          ref: a.stock?.ref ?? "",
+          title: p.title || proTitle(a),
+          description: proDescription(a),
+          price: typeof p.price === "number" ? p.price : a.pricing?.askingPrice ?? 0,
+          hints: hintsOf(a),
+          photos: keys,
+          photosStale: stale,
+          // l'annonce actuelle, à supprimer vous-même sur Vinted avant de remettre l'article
+          oldUrl: old?.url ?? null,
+          oldTitle: old?.title ?? null,
+        },
+      ];
+    });
+  return Response.json({ apiVersion: EXT_API_VERSION, mode: s.account.linked ? s.connector : null, articles, waiting, online, republish });
 }

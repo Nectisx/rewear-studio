@@ -40,9 +40,9 @@ async function readError(res: Response) {
   }
 }
 
-export const vintedAvailable = () => storageInfo()?.mode === "pc";
+const vintedAvailable = () => storageInfo()?.mode === "pc";
 
-export async function refreshVinted() {
+async function refreshVinted() {
   if (!vintedAvailable()) return;
   try {
     const res = await fetch("/api/vinted/state", { cache: "no-store" });

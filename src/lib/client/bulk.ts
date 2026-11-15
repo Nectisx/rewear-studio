@@ -94,7 +94,7 @@ export function takeHandOff(): File[] | null {
 }
 
 const IMAGE_RE = /\.(jpe?g|png|webp|heic|heif)$/i;
-export function isImageFile(f: File) {
+function isImageFile(f: File) {
   return f.type.startsWith("image/") || IMAGE_RE.test(f.name) || isHeic(f);
 }
 

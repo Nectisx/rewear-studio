@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -23,6 +24,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
+    // racine du projet fixée : un package-lock.json égaré plus haut (ex. dans le dossier de l'utilisateur)
+    // ne doit pas être pris pour la racine, ni provoquer d'avertissement au démarrage
+    root: path.join(__dirname),
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

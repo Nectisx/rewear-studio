@@ -5,8 +5,12 @@ export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** Côté long maximal de l'image de travail envoyée au détourage (reste sous la limite de 4,5 Mo de Vercel). */
 export const WORK_MAX_EDGE = 2048;
 export const THUMB_MAX_EDGE = 480;
+/** Gros plans (étiquette, logo, détail, défaut) : assez grands pour lire le texte d'une étiquette. */
 export const ANALYSIS_MAX_EDGE = 1024;
-export const ANALYSIS_MAX_PHOTOS = 10;
+/** Vues d'ensemble : 768 px suffisent pour la forme, la couleur et les défauts visibles, pour moins cher. */
+export const ANALYSIS_OVERVIEW_EDGE = 768;
+/** Au plus 6 photos par analyse (vues d'ensemble et étiquettes d'abord) : chaque photo envoyée est facturée. */
+export const ANALYSIS_MAX_PHOTOS = 6;
 export const ACCEPTED_MIME = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export const ROLE_LABELS: Record<PhotoRole, string> = {

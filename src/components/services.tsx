@@ -120,7 +120,7 @@ function Row({ ok, title, detail, envs }: { ok: boolean; title: string; detail: 
   );
 }
 
-export function ServicesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+function ServicesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const caps = useStudio((s) => s.caps);
   const capsError = useStudio((s) => s.capsError);
   const [code, setCode] = useState("");
@@ -149,7 +149,7 @@ export function ServicesDialog({ open, onOpenChange }: { open: boolean; onOpenCh
       onOpenChange={onOpenChange}
       wide
       title="Services IA et données"
-      description="Les clés restent côté serveur. Sans clé, l'application fonctionne en mode démonstration clairement signalé."
+      description="Les clés restent sur le PC, jamais dans le navigateur. Sans clé, l'application fonctionne en mode démonstration clairement signalé."
       footer={
         <>
           <Button variant="secondary" onClick={() => void loadCapabilities().then(() => toast.success("Statut actualisé."))}>
@@ -244,8 +244,8 @@ export function ServicesDialog({ open, onOpenChange }: { open: boolean; onOpenCh
         <UsagePanel />
         <DataPanel />
         <p className="text-xs leading-relaxed text-fg-subtle">
-          Configuration : copiez <code className="font-mono">.env.example</code> en <code className="font-mono">.env.local</code> (ou ajoutez les variables
-          dans Vercel › Settings › Environment Variables), puis redémarrez. Détails dans le README.
+          Configuration : les clés Claude et fal.ai se saisissent dans Réglages › IA et services (effet immédiat). Photoroom et les réglages avancés passent
+          par le fichier <code className="font-mono">.env.local</code> (modèle : <code className="font-mono">.env.example</code>), puis un redémarrage. Détails dans le README.
         </p>
       </div>
     </Dialog>

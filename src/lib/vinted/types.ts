@@ -21,7 +21,7 @@ export interface VintedAccount {
   linkedAt: number | null;
 }
 
-export const DEFAULT_ACCOUNT: VintedAccount = { linked: false, name: "", environment: "sandbox", publicUrl: "", asDraft: false, linkedAt: null };
+const DEFAULT_ACCOUNT: VintedAccount = { linked: false, name: "", environment: "sandbox", publicUrl: "", asDraft: false, linkedAt: null };
 
 export interface VintedSettings {
   connector: ConnectorKind;
@@ -78,7 +78,8 @@ export const DEFAULT_SETTINGS: VintedSettings = {
   republish: { enabled: false, afterDays: 21, minViewsAfter7Days: 20, hours: [18, 19, 20], maxPerDay: 5 },
   messaging: { mode: "validation", shippingDelay: "sous 2 jours ouvrés", useClaude: false },
   negotiation: { mode: "validation", minMargin: 3, floorPctWithoutPurchase: 70, acceptDiscountPct: 10, lotDiscount2: 10, lotDiscount3: 15 },
-  favorites: { enabled: false, discountPct: 10, maxPerDay: 10 },
+  // au plus 4 par jour : les conditions de Vinted visent les messages identiques envoyés à 5 personnes ou plus
+  favorites: { enabled: false, discountPct: 10, maxPerDay: 4 },
   spacingMinutes: 12,
   activeHours: [9, 22],
 };
@@ -98,6 +99,8 @@ export interface Listing {
   manual: boolean;
   /** Mode assisté : nombre de favoris déjà relancés (une tâche par nouveau favori saisi). */
   relancedFavorites?: number;
+  /** Adresse de l'annonce sur vinted.fr, notée par l'extension au moment de « C'est publié ». */
+  url?: string | null;
   /** API officielle : suivi de l'annonce chez Vinted. */
   remote?: RemoteListing;
 }

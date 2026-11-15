@@ -14,7 +14,13 @@ export interface Secrets {
   falKey?: string;
   /** Jetons Vinted Pro Integrations (« clé d'accès,clé de signature »), par environnement. */
   vpi?: { production?: string; sandbox?: string };
-  /** Jeton de l'extension Chrome d'assistance (créé dans Réglages, collé dans l'extension). */
+  /**
+   * Jeton de l'extension Chrome d'assistance (créé dans Réglages, collé dans l'extension) : seule son
+   * empreinte SHA-256 est gardée, avec ses 4 derniers caractères pour le reconnaître. `extToken` (en clair)
+   * vient d'une version précédente : il est converti en empreinte à la première utilisation.
+   */
+  extTokenHash?: string;
+  extTokenHint?: string;
   extToken?: string;
   /** Signe les liens publics temporaires des photos envoyées à Vinted. */
   linkSecret?: string;

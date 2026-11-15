@@ -5,18 +5,6 @@ export type Lifecycle = "brouillon" | "a_verifier" | "pret" | "en_ligne" | "vend
 
 export const LIFECYCLE_ORDER: Lifecycle[] = ["brouillon", "a_verifier", "pret", "en_ligne", "vendu", "expedie"];
 
-/** Libellés des statuts (définis avec leurs couleurs et icônes dans status.ts). */
-export const LIFECYCLE_LABELS: Record<Lifecycle, string> = {
-  brouillon: "Brouillon",
-  a_verifier: "À compléter",
-  pret: "Prêt",
-  en_ligne: "En ligne",
-  vendu: "Vendu",
-  expedie: "Expédié",
-};
-
-export const STAGE_LABELS: Record<SaleStage, string> = { atelier: "À l'atelier", en_ligne: "En ligne", vendu: "Vendu", expedie: "Expédié" };
-
 export function emptyStock(ref = ""): StockInfo {
   return { ref, location: "", purchasePrice: null, stage: "atelier", listedAt: null, soldAt: null, shippedAt: null, salePrice: null, views: null, favorites: null };
 }

@@ -40,7 +40,7 @@ export interface GroupingResult {
 }
 
 /** Distance de couleur entre deux photos, de 0 (identiques) à 1 (très différentes). */
-export function colorDistance(a: ImportFeatures, b: ImportFeatures): number {
+function colorDistance(a: ImportFeatures, b: ImportFeatures): number {
   const dE = Math.hypot(a.lab[0] - b.lab[0], a.lab[1] - b.lab[1], a.lab[2] - b.lab[2]);
   let bc = 0;
   for (let k = 0; k < 64; k++) bc += Math.sqrt((a.hist[k] ?? 0) * (b.hist[k] ?? 0));
@@ -48,7 +48,7 @@ export function colorDistance(a: ImportFeatures, b: ImportFeatures): number {
   return 0.5 * Math.min(1, dE / 35) + 0.5 * histDist;
 }
 
-export function hashDistance(a: string, b: string): number {
+function hashDistance(a: string, b: string): number {
   let d = 0;
   for (let k = 0; k < Math.min(a.length, b.length); k++) {
     let x = parseInt(a[k], 16) ^ parseInt(b[k], 16);

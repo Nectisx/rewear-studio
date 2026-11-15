@@ -130,7 +130,31 @@ export const conversations = {
       .prepare("INSERT INTO v_messages (id, conversation_id, at, json) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json")
       .run(m.id, m.conversationId, m.at, JSON.stringify(m)),
   message: (id: string) => rows<Message>("SELECT json FROM v_messages WHERE id = ?", id)[0] ?? null,
+  /** Efface les conversations sans nouveau message depuis `before` (noms et messages d'acheteurs). Renvoie leur nombre. */
+  purgeBefore: (before: number): number => {
+    const ids = (vdb().prepare("SELECT id FROM v_conversations WHERE updated_at < ?").all(before) as { id: string }[]).map((r) => r.id);
+    const delMsgs = vdb().prepare("DELETE FROM v_messages WHERE conversation_id = ?");
+    const delConv = vdb().prepare("DELETE FROM v_conversations WHERE id = ?");
+    for (const id of ids) {
+      delMsgs.run(id);
+      delConv.run(id);
+    }
+    return ids.length;
+  },
 };
+
+/** Durée de conservation des conversations d'acheteurs (données personnelles d'autres personnes). */
+const CONVERSATION_RETENTION_DAYS = 180;
+
+/** Une fois par jour : efface les conversations sans message depuis plus de 6 mois ; le journal garde les chiffres. */
+export function purgeOldConversations(now = Date.now()) {
+  const last = Number(meta("conv_purge_at") ?? "0");
+  if (now - last < 86_400_000) return 0;
+  setMeta("conv_purge_at", String(now));
+  const n = conversations.purgeBefore(clock() - CONVERSATION_RETENTION_DAYS * 86_400_000);
+  if (n) journal(clock(), "systeme", "Conversations effacées", null, `${n} conversation${n > 1 ? "s" : ""} sans message depuis plus de ${CONVERSATION_RETENTION_DAYS} jours : noms et messages des acheteurs effacés.`);
+  return n;
+}
 
 function table<T extends { id: string; at?: number; dueAt?: number }>(name: string, timeCol: "at" | "due_at", order = "DESC") {
   return {

@@ -938,7 +938,7 @@ function TodoTab({ state, articles, unread }: { state: VintedState; articles: Re
         </div>
         <ul className="mt-3 grid gap-2" data-testid="notifications">
           {state.notifications.slice(0, 30).map((n) => (
-            <li key={n.id} className={clsx("rounded-xl px-3 py-2 text-[13px]", n.read ? "text-fg-subtle" : "bg-white/[0.04]")}>
+            <li key={n.id} className={clsx("rounded-lg px-3 py-2 text-[13px]", n.read ? "text-fg-subtle" : "bg-white/[0.04]")}>
               <p className={clsx(!n.read && "font-medium text-fg")}>{n.title}</p>
               <p className="mt-0.5 text-[12px] text-fg-subtle">{n.detail}</p>
               <p className="mt-0.5 text-[11px] text-fg-subtle">{when(n.at, state.now)}</p>
@@ -976,6 +976,15 @@ function TaskCard({ task: t, state, articles }: { task: Task; state: VintedState
                 </Button>
               </div>
             </div>
+          )}
+          {(t.kind === "publier" || t.kind === "republier") && (
+            <p className="mt-2 text-[12px] text-fg-muted" data-testid="task-extension-hint">
+              Avec l&apos;extension REWEAR : ouvrez{" "}
+              <a href="https://www.vinted.fr/items/new" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-fg">
+                Vinted › Vendre
+              </a>
+              , l&apos;article y est proposé{t.kind === "republier" ? " avec le nouveau titre et les photos dans un autre ordre ; supprimez d'abord l'ancienne annonce" : ""}.
+            </p>
           )}
           {t.kind === "expedier" && typeof t.payload.orderId === "string" && (() => {
             const o = state.orders.find((x) => x.id === t.payload.orderId);
@@ -1418,7 +1427,7 @@ function ConversationCard({ conv, state, articles }: { conv: Conversation; state
           {edit === null ? (
             <p className="mt-1 text-[13px]">{draft.text}</p>
           ) : (
-            <textarea value={edit} onChange={(e) => setEdit(e.target.value)} rows={3} className="focus-ring mt-1 w-full rounded-xl border border-white/10 bg-white/[0.03] p-2 text-[13px]" aria-label="Modifier la réponse" />
+            <textarea value={edit} onChange={(e) => setEdit(e.target.value)} rows={3} className="focus-ring mt-1 w-full rounded-lg border border-white/10 bg-white/[0.03] p-2 text-[13px]" aria-label="Modifier la réponse" />
           )}
           <div className="mt-2 flex flex-wrap gap-2">
             <Button
@@ -1479,21 +1488,21 @@ function AddIncoming({ articles, kind }: { articles: Record<string, Article>; ki
         if (ok) setText("");
       }}
     >
-      <select value={articleId} onChange={(e) => setArticleId(e.target.value)} aria-label="Article" className="focus-ring h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-[13px]">
+      <select value={articleId} onChange={(e) => setArticleId(e.target.value)} aria-label="Article" className="focus-ring h-10 rounded-lg border border-white/10 bg-ink-900 px-3 text-[13px]">
         {online.map((a) => (
           <option key={a.id} value={a.id}>
             {refName(articles, a.id)}
           </option>
         ))}
       </select>
-      <input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="Pseudo de l'acheteur" aria-label="Pseudo de l'acheteur" className="focus-ring h-10 rounded-xl border border-white/10 bg-white/[0.03] px-3 text-[13px]" />
+      <input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="Pseudo de l'acheteur" aria-label="Pseudo de l'acheteur" className="focus-ring h-10 rounded-lg border border-white/10 bg-white/[0.03] px-3 text-[13px]" />
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={kind === "message" ? "Collez le message reçu sur Vinted" : "Montant proposé (€)"}
         inputMode={kind === "offre" ? "decimal" : undefined}
         aria-label={kind === "message" ? "Message reçu" : "Montant de l'offre"}
-        className="focus-ring h-10 rounded-xl border border-white/10 bg-white/[0.03] px-3 text-[13px]"
+        className="focus-ring h-10 rounded-lg border border-white/10 bg-white/[0.03] px-3 text-[13px]"
       />
       <Button size="sm" type="submit" disabled={!text.trim()}>
         Ajouter
@@ -1547,7 +1556,7 @@ function OfferCard({ offer, state, articles }: { offer: Offer; state: VintedStat
       </p>
       <p className="mt-1 text-[11px] text-fg-subtle">{when(offer.at, state.now)}</p>
       {s && (
-        <p className="mt-2 rounded-xl bg-white/[0.04] px-3 py-2 text-[13px]" data-testid="offer-advice">
+        <p className="mt-2 rounded-lg bg-white/[0.04] px-3 py-2 text-[13px]" data-testid="offer-advice">
           Conseil : <strong>{s.action === "accepter" ? "accepter" : s.action === "refuser" ? "refuser" : s.amount ? `contre-offre à ${euros(s.amount)}` : "à décider"}</strong>. {s.reason}
         </p>
       )}
@@ -1724,7 +1733,7 @@ function SettingsTab({ settings, claude }: { settings: VintedSettings; claude: b
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
           data-testid={testId}
-          className="focus-ring h-10 w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 pr-10 text-sm"
+          className="focus-ring h-10 w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 pr-10 text-sm"
         />
         {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-fg-subtle">{suffix}</span>}
       </span>
@@ -1813,7 +1822,7 @@ function SettingsTab({ settings, claude }: { settings: VintedSettings; claude: b
         </p>
         <label className="grid gap-1 text-[13px]">
           <span className="text-xs text-fg-muted">Délai d&apos;envoi annoncé</span>
-          <input value={s.messaging.shippingDelay} onChange={(e) => set((d) => ({ ...d, messaging: { ...d.messaging, shippingDelay: e.target.value } }))} className="focus-ring h-10 rounded-xl border border-white/10 bg-white/[0.03] px-3 text-sm" />
+          <input value={s.messaging.shippingDelay} onChange={(e) => set((d) => ({ ...d, messaging: { ...d.messaging, shippingDelay: e.target.value } }))} className="focus-ring h-10 rounded-lg border border-white/10 bg-white/[0.03] px-3 text-sm" />
         </label>
         <Toggle
           checked={s.messaging.useClaude && claude}
@@ -1877,6 +1886,11 @@ function SettingsTab({ settings, claude }: { settings: VintedSettings; claude: b
             ? "Compte de démonstration : l'offre part toute seule aux acheteurs fictifs."
             : "Sur un vrai compte, l'app ne voit pas qui met en favori et n'envoie rien à votre place : quand le nombre de favoris saisi sur une fiche augmente, une tâche vous donne le prix et le message à copier."}
         </p>
+        {s.favorites.maxPerDay >= 5 ? (
+          <p className="text-[12px] text-warn" data-testid="favorites-cap-warning">
+            Les conditions de Vinted visent les messages identiques envoyés à 5 personnes ou plus : restez à 4 par jour au plus, et personnalisez chaque message.
+          </p>
+        ) : null}
       </section>
 
       <div className="sticky bottom-4 flex justify-end lg:col-span-2">

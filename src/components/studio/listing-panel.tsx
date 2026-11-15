@@ -57,9 +57,10 @@ import {
   Toggle,
 } from "../ui/primitives";
 import { FieldBadge } from "../ui/badges";
+import { missingKey } from "@/lib/keys-help";
 
 const inputCls =
-  "focus-ring h-11 w-full min-w-0 rounded-xl border bg-black/30 px-3.5 text-sm text-fg placeholder:text-fg-subtle transition-colors";
+  "focus-ring h-11 w-full min-w-0 rounded-lg border bg-black/30 px-3.5 text-sm text-fg placeholder:text-fg-subtle transition-colors";
 
 function TypeChoices({ family, onPick }: { family: Family; onPick: (value: string) => void }) {
   return (
@@ -134,7 +135,7 @@ export function ListingPanel({
     : analysisBusy
       ? "Analyse en cours."
       : !article.demo && !caps?.analysis.available
-        ? "Analyse IA non configurée (ANTHROPIC_API_KEY). Remplissez les champs à la main."
+        ? `${missingKey("claude", "Analyse IA")} En attendant, remplissez les champs à la main.`
         : null;
 
   const setField = (key: FieldKey, value: string) =>
@@ -384,7 +385,7 @@ export function ListingPanel({
                   </p>
                 )}
                 {def.key === "type" && seenType && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-red-300/25 bg-red-400/[0.08] px-3 py-2 text-[12.5px] text-red-50/90" role="alert">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-red-300/25 bg-red-400/[0.08] px-3 py-2 text-[12.5px] text-red-50/90" role="alert">
                     <AlertTriangle className="size-4 shrink-0" aria-hidden />
                     <span className="min-w-0 flex-1">
                       Les photos montrent plutôt : <strong className="font-semibold">{seenType}</strong>. Le titre et la description seraient faux.
@@ -395,7 +396,7 @@ export function ListingPanel({
                   </div>
                 )}
                 {def.key === "type" && localSeen && (
-                  <div className="mt-2 rounded-xl border border-red-300/25 bg-red-400/[0.08] px-3 py-2 text-[12.5px] text-red-50/90" role="alert">
+                  <div className="mt-2 rounded-lg border border-red-300/25 bg-red-400/[0.08] px-3 py-2 text-[12.5px] text-red-50/90" role="alert">
                     <p className="flex items-start gap-2">
                       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
                       <span>
@@ -832,7 +833,7 @@ function DefectsSection({
                         : null),
                   )
                 }
-                className="focus-ring h-10 w-24 shrink-0 rounded-xl border border-white/10 bg-black/30 px-2 text-[13px]"
+                className="focus-ring h-10 w-24 shrink-0 rounded-lg border border-white/10 bg-black/30 px-2 text-[13px]"
               >
                 <option value="">Photo ?</option>
                 {photos.map((_, i) => (
@@ -1003,7 +1004,7 @@ function DuplicateNotice({ article }: { article: Article }) {
   );
   if (!twins.length) return null;
   return (
-    <p className="mb-3 rounded-xl border border-amber-200/20 bg-amber-300/[0.06] px-3 py-2 text-[12px] text-amber-50" data-testid="duplicate-notice">
+    <p className="mb-3 rounded-lg border border-amber-200/20 bg-amber-300/[0.06] px-3 py-2 text-[12px] text-amber-50" data-testid="duplicate-notice">
       Peut-être déjà dans le stock (même type, marque et taille) :{" "}
       {twins.slice(0, 3).map((o, i) => (
         <span key={o.id}>

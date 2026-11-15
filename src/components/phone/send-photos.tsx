@@ -172,7 +172,7 @@ export function SendPhotos() {
             )}
             <ul className="mt-3 grid gap-1.5">
               {items.slice(0, 40).map((i) => (
-                <li key={i.id} className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-sm">
+                <li key={i.id} className="flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-sm">
                   {i.state === "ok" ? (
                     <CheckCircle2 className="size-4 shrink-0 text-emerald-300" aria-label="Envoyée" />
                   ) : i.state === "echec" ? (

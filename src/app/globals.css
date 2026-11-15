@@ -32,8 +32,8 @@
 
   /* rayons plus nets, comme Gentelella (4/6/8 px) */
   --radius-md: 0.375rem;
+  /* « lg » sert aussi pour ce qui était « xl » : une seule valeur de 8 px, pas deux noms pour le même arrondi */
   --radius-lg: 0.5rem;
-  --radius-xl: 0.5rem;
   --radius-2xl: 0.625rem;
   --radius-3xl: 0.75rem;
 

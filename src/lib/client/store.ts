@@ -58,7 +58,7 @@ export function setImporting(articleId: string, v: { done: number; total: number
 
 const EMPTY_FIELD: FieldValue = { value: "", status: "empty" };
 
-export function emptyFields(): Record<FieldKey, FieldValue> {
+function emptyFields(): Record<FieldKey, FieldValue> {
   return {
     type: { ...EMPTY_FIELD },
     marque: { ...EMPTY_FIELD },
@@ -200,7 +200,7 @@ export function putArticle(a: Article) {
  * Quand l'ordre change (réordonnancement, photo principale, suppression), on renumérote
  * pour qu'une annonce ne renvoie jamais vers la mauvaise photo.
  */
-export function remapPhotoRefs(prev: string[], a: Article) {
+function remapPhotoRefs(prev: string[], a: Article) {
   const order = a.photoIds;
   if (prev.length === order.length && prev.every((id, i) => id === order[i])) return;
   // undefined : numéro inconnu, laissé tel quel ; null : photo supprimée

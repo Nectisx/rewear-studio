@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { Popover, Tooltip } from "radix-ui";
@@ -32,6 +32,7 @@ import { lifecycleOf } from "@/lib/stock";
 import type { VintedState } from "@/lib/vinted/types";
 import { DemoBanner, Logo, ModeBadge } from "../services";
 import { CommandPalette } from "./command-palette";
+import { ShortcutsDialog } from "./shortcuts-dialog";
 
 /**
  * Cadre de l'app, repris du tableau de bord Gentelella (MIT, Colorlib) : barre latérale sombre avec
@@ -154,7 +155,8 @@ export function AppShell({
 
 function Sidebar({ active, rail, drawer, onNavigate, onClose }: { active: NavKey; rail: boolean; drawer: boolean; onNavigate: () => void; onClose: () => void }) {
   const ready = useStudio((s) => s.ready);
-  const articles = useStudio((s) => s.articles);
+  // compteurs recalculés en arrière-plan : taper dans une fiche n'attend pas la barre latérale (gros stock)
+  const articles = useDeferredValue(useStudio((s) => s.articles));
   const storage = useStudio((s) => s.storage);
   const vinted = useVinted((s) => s.state);
   const toReview = useMemo(() => (ready ? buildReview(Object.values(articles)).length : 0), [ready, articles]);
@@ -340,6 +342,7 @@ function TopBar({ crumbs: given, rail, onMenu, onToggleRail }: { crumbs: Crumb[]
         </ol>
       </nav>
       <CommandPalette />
+      <ShortcutsDialog />
       <NotificationsMenu />
       <ModeBadge />
     </div>

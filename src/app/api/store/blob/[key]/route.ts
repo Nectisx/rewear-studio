@@ -1,13 +1,11 @@
-import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rename, rm, stat } from "node:fs/promises";
-import path from "node:path";
-import { Readable, Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { Readable } from "node:stream";
 import { connection } from "next/server";
-import { blobInfo, blobPath, deleteBlobFiles, randomToken, recordBlob, validKey } from "@/lib/server/store/db";
+import { blobInfo, blobPath, deleteBlobFiles, recordBlob, validKey } from "@/lib/server/store/db";
 import { storeGuard } from "@/lib/server/store/access";
+import { MAX_UPLOAD_BYTES, writeLimited } from "@/lib/server/store/upload";
 
-const MAX_BYTES = 60 * 1024 * 1024;
 const MIME_RE = /^(image\/(jpeg|png|webp|heic|heif|avif)|application\/octet-stream)$/;
 
 const err = (code: string, message: string, status: number) => Response.json({ error: { code, message, retryable: false } }, { status });
@@ -49,30 +47,16 @@ export async function PUT(req: Request, ctx: Ctx) {
   if (!validKey(key)) return err("bad_request", "Clé invalide.", 400);
   const mime = (req.headers.get("content-type") ?? "application/octet-stream").split(";")[0].trim().toLowerCase();
   if (!MIME_RE.test(mime)) return err("bad_type", "Type de fichier refusé.", 415);
-  if (Number(req.headers.get("content-length") ?? "0") > MAX_BYTES) return err("too_large", "Fichier trop lourd (60 Mo max).", 413);
+  if (Number(req.headers.get("content-length") ?? "0") > MAX_UPLOAD_BYTES) return err("too_large", "Fichier trop lourd (60 Mo max).", 413);
   if (!req.body) return err("bad_request", "Fichier vide.", 400);
-  const file = blobPath(key);
-  const tmp = `${file}.${randomToken(6)}.tmp`;
-  await mkdir(path.dirname(file), { recursive: true });
-  let size = 0;
-  const limit = new Transform({
-    transform(chunk: Buffer, _enc, cb) {
-      size += chunk.length;
-      if (size > MAX_BYTES) cb(new Error("too_large"));
-      else cb(null, chunk);
-    },
-  });
-  try {
-    await pipeline(Readable.fromWeb(req.body as import("node:stream/web").ReadableStream), limit, createWriteStream(tmp));
-    await rename(tmp, file);
-  } catch (e) {
-    await rm(tmp, { force: true });
-    if (e instanceof Error && e.message === "too_large") return err("too_large", "Fichier trop lourd (60 Mo max).", 413);
-    console.error("[rewear] écriture de fichier impossible", e);
+  const w = await writeLimited(req.body, blobPath(key));
+  if (!w.ok) {
+    if (w.reason === "too_large") return err("too_large", "Fichier trop lourd (60 Mo max).", 413);
+    console.error("[rewear] écriture de fichier impossible", w.error);
     return err("write_failed", "Écriture impossible sur le disque du PC (plein ou protégé ?).", 507);
   }
-  recordBlob(key, mime, size);
-  return Response.json({ ok: true, size });
+  recordBlob(key, mime, w.size);
+  return Response.json({ ok: true, size: w.size });
 }
 
 export async function DELETE(req: Request, ctx: Ctx) {

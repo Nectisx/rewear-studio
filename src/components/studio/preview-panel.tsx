@@ -28,7 +28,7 @@ import type { Article, ExportFrame, Photo, PhotoVersion } from "@/lib/types";
 import { updateArticle, updatePhoto, photoNeedsSegmentation, photoUsesCutout, useStudio } from "@/lib/client/store";
 import { activeVersion, effectiveStyle, type RenderMode } from "@/lib/client/image/compose";
 import { canDewrinkle, enqueuePhotos, isPhotoBusy } from "@/lib/client/processing";
-import { processPhotos, setDewrinkle, updatePhotos, validatePhotos } from "@/lib/client/actions";
+import { photosToValidate, processPhotos, setDewrinkle, updatePhotos, validatePhotos } from "@/lib/client/actions";
 import { getBlob } from "@/lib/client/db";
 import { storedBlobUrl } from "@/lib/client/preview";
 import { formatDate } from "@/lib/client/util";
@@ -36,6 +36,7 @@ import { Button } from "../ui/button";
 import { Notice, Segmented, SliderField, Toggle } from "../ui/primitives";
 import { FinalThumb } from "../final-thumb";
 import { useMediaQuery, usePreview } from "./hooks";
+import { missingKey } from "@/lib/keys-help";
 
 type View = "final" | "compare" | "removed" | "changes";
 
@@ -178,7 +179,7 @@ export function PreviewPanel({
                 {photo.job.status === "queued" ? "En attente de traitement" : photo.job.step ?? "Traitement"}
               </div>
             )}
-            {after.error && <p className="absolute inset-x-3 bottom-3 rounded-xl bg-red-500/20 px-3 py-2 text-xs text-red-50">{after.error}</p>}
+            {after.error && <p className="absolute inset-x-3 bottom-3 rounded-lg bg-red-500/20 px-3 py-2 text-xs text-red-50">{after.error}</p>}
             {effectiveView === "removed" && !cropping && (
               <span className="absolute left-3 top-3 rounded-full bg-black/70 px-2.5 py-1 text-[11px] text-white backdrop-blur">
                 <span className="mr-1.5 inline-block size-2 rounded-full bg-[#ff4848]" aria-hidden /> Retiré de la photo d&apos;origine
@@ -336,7 +337,7 @@ function PhotoControls({
   const dewrinkleReason = article.demo
     ? "Le repassage IA n'est pas disponible sur l'article d'exemple."
     : !caps?.dewrinkle.available
-      ? "Repassage IA non configuré : ajoutez FAL_KEY côté serveur."
+      ? missingKey("fal", "Repassage IA")
       : !multi && !canDewrinkle(photo)
         ? "Pas de repassage sur les photos d'étiquette, de logo, de détail ou de défaut : elles doivent rester strictement d'origine."
         : !multi && !canSegment
@@ -533,7 +534,8 @@ function PhotoControls({
 }
 
 function Filmstrip({ article, photos, activeId, onSelect }: { article: Article; photos: Photo[]; activeId: string; onSelect: (id: string) => void }) {
-  const pending = photos.filter((p) => p.review !== "validated" && !photoNeedsSegmentation(p, article) && p.job.status !== "running" && p.job.status !== "queued");
+  // les photos repassées par IA ne sont pas validées d'un clic : à comparer une par une
+  const pending = photosToValidate(article, photos);
   if (photos.length < 2 && !pending.length) return null;
   return (
     <section className="card p-3" aria-label="Toutes les photos">
@@ -545,13 +547,13 @@ function Filmstrip({ article, photos, activeId, onSelect }: { article: Article; 
           size="sm"
           variant="secondary"
           icon={<ScanEye className="size-3.5" />}
-          disabledReason={pending.length ? null : "Aucune photo prête à valider (retouchez d'abord, ou tout est déjà validé)."}
+          disabledReason={pending.length ? null : "Aucune photo prête à valider d'un clic (retouchez d'abord ; les photos repassées par IA se valident une par une)."}
           onClick={() => {
             validatePhotos(article.id, pending.map((p) => p.id));
             toast.success(`${pending.length} photo${pending.length > 1 ? "s" : ""} validée${pending.length > 1 ? "s" : ""}.`);
           }}
         >
-          Valider celles vérifiées ({pending.length})
+          Tout valider ({pending.length})
         </Button>
       </div>
       <ul className="scrollbar-thin flex gap-2 overflow-x-auto pb-1">
@@ -562,7 +564,7 @@ function Filmstrip({ article, photos, activeId, onSelect }: { article: Article; 
               onClick={() => onSelect(p.id)}
               aria-label={`Photo ${i + 1}, ${ROLE_LABELS[p.role]}`}
               aria-current={p.id === activeId}
-              className={clsx("focus-ring relative block size-16 overflow-hidden rounded-xl border", p.id === activeId ? "border-white/80" : "border-white/10")}
+              className={clsx("focus-ring relative block size-16 overflow-hidden rounded-lg border", p.id === activeId ? "border-white/80" : "border-white/10")}
             >
               <FinalThumb photo={p} article={article} alt="" className="h-full w-full" maxEdge={160} />
               <span

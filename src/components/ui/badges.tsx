@@ -13,23 +13,6 @@ const STATUS: Record<ArticleStatus, { label: string; cls: string; icon: React.Re
   pret: { label: "Prêt", cls: "border-emerald-200/20 bg-emerald-300/[0.09] text-emerald-100", icon: <CheckCircle2 className="size-3" /> },
 };
 
-export function StatusBadge({ status, className }: { status: ArticleStatus; className?: string }) {
-  const s = STATUS[status];
-  return (
-    <span className={clsx("inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium", s.cls, className)}>
-      {s.icon}
-      {s.label}
-    </span>
-  );
-}
-
-export const STATUS_LABELS: Record<ArticleStatus, string> = {
-  brouillon: "Brouillon",
-  traitement: "Traitement en cours",
-  a_verifier: STATUSES.a_verifier.label,
-  pret: "Prêt",
-};
-
 export function FieldBadge({ field }: { field: FieldValue }) {
   if (field.status === "confirmed")
     return (

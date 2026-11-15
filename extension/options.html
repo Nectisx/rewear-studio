@@ -14,6 +14,11 @@
       #status { margin-top: 12px; min-height: 20px; font-size: 13px; }
       .ok { color: #1abb9c; } .ko { color: #ffb4a8; }
       ol { padding-left: 18px; color: #b3bccb; font-size: 13px; }
+      fieldset { border: 1px solid #2b384d; border-radius: 8px; margin: 14px 0 0; padding: 8px 12px 10px; }
+      legend { font-size: 12px; color: #b3bccb; padding: 0 4px; }
+      label.c { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; font-size: 13px; color: #e6ebf2; }
+      label.c input { width: auto; height: auto; margin: 3px 0 0; }
+      label.c small { display: block; color: #8a93a3; font-size: 12px; }
     </style>
   </head>
   <body>
@@ -23,9 +28,16 @@
     <label>Jeton (REWEAR › Réglages › IA et services › Extension Chrome)<input id="token" type="password" placeholder="rwx_…" spellcheck="false" autocomplete="off" /></label>
     <button id="save">Enregistrer et tester</button><button id="open" class="ghost">Ouvrir REWEAR</button>
     <div id="status" role="status"></div>
+    <fieldset>
+      <legend>Panneau sur vinted.fr</legend>
+      <label class="c"><input type="checkbox" id="autoOpen" /><span>Ouvrir le panneau tout seul sur « Vendre »<small>Sinon, cliquez sur le bouton « R » en bas à droite.</small></span></label>
+      <label class="c"><input type="radio" name="fillMode" value="remplir" /><span>Remplir les champs<small>Rapide : l'extension écrit titre, description et prix, et dépose les photos. Vinted peut techniquement voir que les champs ont été remplis par un outil.</small></span></label>
+      <label class="c"><input type="radio" name="fillMode" value="copier" /><span>Copier-coller<small>Plus lent : un bouton « Copier » par champ, vous collez avec Ctrl+V. Chaque saisie vient de vous.</small></span></label>
+      <div id="prefStatus" class="ok" role="status"></div>
+    </fieldset>
     <ol>
       <li>Dans REWEAR, créez le jeton et collez-le ici.</li>
-      <li>Sur vinted.fr, ouvrez « Vendre » : le panneau REWEAR apparaît en bas à droite.</li>
+      <li>Sur vinted.fr, ouvrez « Vendre » et cliquez sur le bouton « R » en bas à droite. Le panneau n'apparaît que sur « Vendre », dans les messages et sur une annonce à confirmer.</li>
     </ol>
     <script src="options.js"></script>
   </body>

@@ -2,6 +2,7 @@ import { getConfig } from "@/lib/server/config";
 import { apiError, claimRequest, errorResponse, guard, releaseRequest, sniffImage, withSlot } from "@/lib/server/http";
 import { falEditSubmit } from "@/lib/server/segment/fal";
 import { DEWRINKLE_PROMPT } from "@/lib/server/prompts";
+import { missingKey } from "@/lib/keys-help";
 
 export const maxDuration = 60;
 
@@ -14,7 +15,7 @@ const MAX_BYTES = 4_300_000;
  */
 export async function POST(req: Request) {
   const cfg = getConfig();
-  if (!cfg.fal) return apiError("not_configured", "Repassage IA non configuré : ajoutez FAL_KEY côté serveur.", 503);
+  if (!cfg.fal) return apiError("not_configured", missingKey("fal", "Repassage IA"), 503);
   const blocked = guard(req, { bucket: "dewrinkle", perMinute: cfg.limits.dewrinklePerMinute, maxBytes: MAX_BYTES });
   if (blocked) return blocked;
 

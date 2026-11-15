@@ -9,23 +9,39 @@ import type { Article } from "@/lib/types";
 const bad = (message: string, status = 400) => Response.json({ error: { code: "bad_request", message, retryable: false } }, { status });
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : "");
 
-/** L'article de REWEAR dont le titre (en ligne ou actuel) correspond à celui de la conversation Vinted. */
-function findArticle(title: string): Article | null {
+/** L'article dont l'annonce, notée au moment de « C'est publié », porte ce numéro Vinted. */
+function byItemId(itemId: string): Article | null {
+  const want = `/items/${itemId}`;
+  for (const a of allArticles()) {
+    if (a.demo) continue;
+    if (listings.ofArticle(a.id).some((l) => l.url && (l.url.includes(`${want}-`) || l.url.endsWith(want)))) return a;
+  }
+  return null;
+}
+
+/**
+ * En secours, l'article dont le titre (en ligne ou actuel) correspond à celui de la conversation Vinted.
+ * Seulement s'il est seul à correspondre : avec plusieurs « Short Nike noir – Taille M », on ne devine pas.
+ */
+function byTitle(title: string): { article: Article | null; ambiguous: boolean } {
   const want = normalizeText(title).trim();
-  if (!want) return null;
-  let best: { a: Article; score: number } | null = null;
+  if (!want) return { article: null, ambiguous: false };
+  const A = new Set(want.split(" "));
+  const scores = new Map<string, { a: Article; score: number }>();
   for (const a of allArticles()) {
     if (a.demo) continue;
     const titles = [proTitle(a), ...listings.ofArticle(a.id).map((l) => l.title)].map((t) => normalizeText(t).trim()).filter(Boolean);
     for (const t of titles) {
-      const A = new Set(want.split(" "));
       const B = new Set(t.split(" "));
       const common = [...A].filter((w) => B.has(w)).length;
       const score = t === want ? 2 : common / Math.max(A.size, B.size);
-      if (score >= 0.6 && (!best || score > best.score)) best = { a, score };
+      if (score >= 0.6 && score > (scores.get(a.id)?.score ?? 0)) scores.set(a.id, { a, score });
     }
   }
-  return best?.a ?? null;
+  const ranked = [...scores.values()].sort((x, y) => y.score - x.score);
+  if (!ranked.length) return { article: null, ambiguous: false };
+  if (ranked.length > 1 && ranked[1].score >= ranked[0].score) return { article: null, ambiguous: true };
+  return { article: ranked[0].a, ambiguous: false };
 }
 
 /**
@@ -37,7 +53,7 @@ export async function POST(req: Request) {
   await connection();
   const blocked = extGuard(req);
   if (blocked) return blocked;
-  let b: { title?: unknown; text?: unknown };
+  let b: { title?: unknown; text?: unknown; itemId?: unknown };
   try {
     b = (await req.json()) as typeof b;
   } catch {
@@ -46,8 +62,12 @@ export async function POST(req: Request) {
   const title = str(b.title, 200);
   const text = str(b.text, 1500);
   if (!text) return bad("Aucun message d'acheteur à lire dans cette conversation.");
-  const a = findArticle(title);
-  if (!a) return Response.json({ found: false, ref: null, reply: null });
+  const itemId = typeof b.itemId === "string" && /^\d{3,15}$/.test(b.itemId) ? b.itemId : null;
+  const fromItem = itemId ? byItemId(itemId) : null;
+  const fallback = fromItem ? null : byTitle(title);
+  const a = fromItem ?? fallback?.article ?? null;
+  if (!a) return Response.json({ found: false, ambiguous: !!fallback?.ambiguous, ref: null, reply: null });
   const { reply, origin } = await draftReply(a, text, getSettings());
-  return Response.json({ found: true, ref: a.stock?.ref ?? "", reply, origin });
+  // « matched » : comment l'article a été retrouvé, affiché dans le panneau pour que vous puissiez vérifier
+  return Response.json({ found: true, ref: a.stock?.ref ?? "", title: proTitle(a), matched: fromItem ? "numero" : "titre", reply, origin });
 }

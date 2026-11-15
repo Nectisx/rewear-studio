@@ -23,7 +23,7 @@ const BOTTOMS = ["short", "bermuda", "pantalon", "jean", "jogging", "jogger", "l
 const has = (text: string, words: string[]) => words.some((w) => ` ${text} `.includes(` ${w} `) || ` ${text} `.includes(` ${w}s `));
 
 /** Famille (haut ou bas) d'un type saisi, ou null si on ne sait pas (robe, ensemble, chaussures…). */
-export function typeFamily(value: string): Family | null {
+function typeFamily(value: string): Family | null {
   const t = norm(value);
   if (!t) return null;
   const top = has(t, TOPS);

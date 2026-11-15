@@ -16,7 +16,7 @@ const DEFAULT_OPTS: BatchOpts = { autoBackground: true, dewrinkleMain: false, wr
 const usd = (n: number) => `${n.toFixed(n < 0.1 ? 3 : 2).replace(".", ",")} $`;
 
 /** Lance la préparation de plusieurs articles d'un coup (dashboard). */
-export function launchBatch(ids: string[], opts: BatchOpts = DEFAULT_OPTS) {
+function launchBatch(ids: string[], opts: BatchOpts = DEFAULT_OPTS) {
   void startBatch(ids, opts);
 }
 
@@ -157,7 +157,7 @@ export function BatchCard() {
           disabled={!ironAvailable}
           onChange={(v) => setOpts((o) => ({ ...o, dewrinkleMain: v }))}
           label="Repassage IA de la photo principale"
-          hint={ironAvailable ? "Payant (fal.ai, environ 0,12 $ par article). Les autres photos ne sont pas repassées." : "Indisponible : ajoutez FAL_KEY dans .env.local sur le PC."}
+          hint={ironAvailable ? "Payant (fal.ai, environ 0,12 $ par article). Les autres photos ne sont pas repassées." : "Indisponible : ajoutez une clé fal.ai dans Réglages › IA et services."}
         />
         <Toggle
           checked={opts.write}

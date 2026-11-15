@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Article } from "@/lib/types";
-import type { Listing, OfficialStatus, Order, VintedSettings, VpiOntology } from "@/lib/vinted/types";
+import type { Listing, OfficialStatus, VintedSettings, VpiOntology } from "@/lib/vinted/types";
 import { mappingOf, proBrand, proDescription, proProblems, proTitle } from "@/lib/vinted/pro";
 import { meta, setMeta } from "../store/db";
 import { linkSecret, readSecrets } from "../secrets";
@@ -54,7 +54,7 @@ export function officialStatus(s: VintedSettings): OfficialStatus {
 // Liens publics temporaires vers les photos (Vinted les télécharge)
 // ---------------------------------------------------------------------------
 
-export function photoLinkToken(key: string, expiresAt: number) {
+function photoLinkToken(key: string, expiresAt: number) {
   const payload = Buffer.from(JSON.stringify({ k: key, e: expiresAt })).toString("base64url");
   const sig = createHmac("sha256", linkSecret()).update(`rewear-photo:${payload}`).digest("base64url");
   return `${payload}.${sig}`;
@@ -81,12 +81,12 @@ const photoUrl = (base: string, key: string) => `${base.replace(/\/$/, "")}/api/
 // Construction de l'annonce
 // ---------------------------------------------------------------------------
 
-export function itemReference(a: Article, round: number) {
+function itemReference(a: Article, round: number) {
   const ref = a.stock?.ref ?? a.id.slice(0, 8);
   return round ? `${ref}-R${round}` : ref;
 }
 
-export function buildItem(a: Article, l: Listing, s: VintedSettings, o: VpiOntology): VpiItemInput {
+function buildItem(a: Article, l: Listing, s: VintedSettings, o: VpiOntology): VpiItemInput {
   const m = mappingOf(a);
   const keys = l.remote?.photoKeys ?? [];
   const item: VpiItemInput = {
@@ -336,11 +336,4 @@ async function runSync(s: VintedSettings, now: number, force: boolean) {
     if (meta("vpi_last_error") !== msg) journal(now, "systeme", "Synchronisation Vinted impossible", null, msg);
     setMeta("vpi_last_error", msg);
   }
-}
-
-export const isOfficialLabel = (o: Order) => !!o.remoteId && !!o.labelCode?.startsWith("VPI-");
-
-/** Article : clé du stock à partir de la référence envoyée à Vinted. */
-export function articleOfReference(ref: string) {
-  return listings.all().find((l) => l.remote?.marketplaceId === ref)?.articleId ?? null;
 }

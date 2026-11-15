@@ -11,24 +11,26 @@ Prérequis : Node.js 22.13 ou plus récent (24 conseillé : la base du stock uti
 ```bash
 npm install
 npm run model                # détourage IA local et gratuit : télécharge U²-Net (176 Mo, empreinte vérifiée)
-npm run dev                  # http://localhost:3000
+npm run build && npm run start   # http://localhost:3000 (usage normal, stock sur le PC)
 ```
 
 - Sans `npm run model` ni clé, l'app tourne en « Mode démonstration » (détourage simulé, signalé comme tel).
 - Clés facultatives (Claude, fal.ai) : **Réglages › IA et services** dans l'app (depuis le PC), effet immédiat ; ou `cp .env.example .env.local`, remplir, redémarrer (Photoroom : `.env.local` seulement). Aucune n'est nécessaire pour retoucher, rédiger et exporter.
-- Production : `npm run build && npm run start` (port 3000). `npm run start` lance `server.mjs`, qui active le **stock sur le PC** (voir plus bas). Ne lancez pas `next start` directement : le stock resterait dans le navigateur.
+- `npm run start` lance `server.mjs`, qui active le **stock sur le PC** (voir plus bas). Ne lancez pas `next start` directement : le stock resterait dans le navigateur. `npm run dev` sert seulement à modifier le code.
+- Ouvrez l'app avec `http://localhost:3000`. Une autre adresse (nom de site inconnu) est refusée : c'est une protection contre les pages web qui essaieraient de parler à l'app.
 - Variante de modèle à licence MIT, plus lente : `npm run model -- birefnet-lite-512`, puis `LOCAL_SEGMENT_MODEL=birefnet-lite-512` dans `.env.local`.
 - Régénérer les textures de fond et l'article d'exemple : `npm run assets` (Python 3 + numpy + Pillow).
 
 ### Stock sur le PC
 
-Avec `npm run start`, articles, photos, préréglages et décors sont enregistrés **sur le PC** : base SQLite `data/rewear.sqlite` et photos dans `data/fichiers/` (dossier modifiable avec `REWEAR_DATA_DIR`). Sauvegardez ce dossier pour ne rien perdre.
+Avec `npm run start`, articles, photos, préréglages et décors sont enregistrés **sur le PC** : base SQLite `data/rewear.sqlite` et photos dans `data/fichiers/` (dossier modifiable avec `REWEAR_DATA_DIR`).
+- **Sauvegarde automatique** une fois par jour (Réglages › Sauvegarde) : copie de la base (les 7 dernières sont gardées) et copie des photos, dans `data/sauvegardes/` par défaut. Choisissez de préférence un dossier sur **un autre disque** (clé USB, disque externe, dossier synchronisé) : l'app vous prévient si la sauvegarde est sur le même disque que le stock. « Restaurer » remet une copie en place après une copie de sécurité de l'état actuel. Les clés (`cles.json`) ne sont jamais copiées.
 - Au premier lancement, ce qui était déjà dans le navigateur du PC y est **copié automatiquement** (une seule fois ; la copie du navigateur n'est pas effacée).
 - `REWEAR_STORAGE=navigateur` revient à l'ancien fonctionnement (tout dans le navigateur).
 
 ### Depuis le téléphone (même Wi-Fi que le PC)
 
-1. Sur le PC : `npm run build`, puis `npm run start`.
+1. Sur le PC : `npm run build`, puis `npm run start`. Par défaut, l'app n'écoute **que ce PC** : l'accès depuis le Wi-Fi s'ouvre tout seul quand vous créez un QR code, et se referme d'un clic (Réglages › Données, ou la fenêtre « Relier mon téléphone »). Le choix est gardé dans `data/reseau.json`.
 2. Ouvrez **Ajouter des articles** → **« Relier mon téléphone »** : un QR code s'affiche, valable 10 minutes, à usage unique.
 3. Scannez-le avec l'appareil photo du téléphone : le téléphone est relié et arrive sur la page **« Envoyer des photos au PC »**. Les photos prises ou choisies arrivent dans le lot d'import du PC, triées par vêtement.
 4. Le téléphone relié peut aussi ouvrir le stock complet. Retirez-le à tout moment depuis le PC (« Appareils reliés »).
@@ -196,7 +198,7 @@ Un appareil du réseau qui n'est pas relié ne voit rien : ni stock, ni photos, 
 
 **Ordre des fournisseurs de détourage.** `SEGMENTATION_PROVIDER` s'il est défini, sinon modèle local s'il est installé, sinon Photoroom, sinon fal.ai, sinon simulation. Un service payant n'est jamais choisi à la place du local sans réglage explicite.
 
-**Garde-fous.** Clés côté serveur uniquement. Contrôle d'origine, taille maximale des requêtes (sous la limite de 4,5 Mo de Vercel), limites de fréquence et de concurrence, anti-doublon (verrou par article et par photo), vérification des types d'image, protection SSRF sur les URL fal.ai, code d'accès optionnel (`APP_ACCESS_CODE`, cookie HttpOnly signé). Aucun appel payant avant un clic explicite ; le coût prévu est affiché avant.
+**Garde-fous.** Clés côté serveur uniquement. Contrôle d'origine, taille maximale des requêtes, nom de site vérifié, écoute réseau seulement à la demande, limites de fréquence et de concurrence, anti-doublon (verrou par article et par photo), vérification des types d'image, protection SSRF sur les URL fal.ai, code d'accès optionnel (`APP_ACCESS_CODE`, cookie HttpOnly signé). Aucun appel payant avant un clic explicite ; le coût prévu est affiché avant.
 
 ## Mode démonstration
 
@@ -208,17 +210,14 @@ Sans modèle local ni clé, l'application démarre et affiche « Mode démonstra
 
 Avec `npm run model`, le détourage devient réel et gratuit ; seules l'analyse et la rédaction IA restent indisponibles sans clé Claude. Les variables sont listées dans `.env.example` et dans le panneau « Services IA et données ».
 
-## Déploiement sur Vercel
-
-1. Importez le dépôt dans Vercel (préréglage Next.js).
-2. Ajoutez `ANTHROPIC_API_KEY`, `PHOTOROOM_API_KEY` ou `FAL_KEY`, et **`APP_ACCESS_CODE`**.
-3. Déployez. Aucune base de données n'est nécessaire : en ligne, le stock reste dans le navigateur de chaque visiteur (le stock sur le PC demande `npm run start` sur votre machine).
-
-Le modèle local ne tourne pas sur Vercel (binaires natifs, 176 Mo) : en ligne, le détourage passe par un service payant configuré, sinon par la simulation, et l'app l'indique.
-
 ## Tests
 
-Les scénarios Playwright (parcours complet, mobile, mode IA avec fournisseurs simulés, erreurs, détourage local, bio, export sans GPS, suppression des données, annulation) sont décrits dans `docs/06-validation.md`.
+```bash
+npm test          # tests unitaires (Vitest) des règles : prix plancher, offres, messages d'acheteurs, vérification des textes, regroupement des photos
+npm run check     # types + lint strict + code inutilisé (knip) + tests unitaires
+```
+
+Les scénarios de bout en bout (Playwright : parcours complet, mobile, mode IA avec fournisseurs simulés, erreurs, détourage local, extension face à une copie du formulaire Vinted, sauvegarde…) sont décrits dans `docs/06-validation.md`.
 
 ## Documentation
 
@@ -242,7 +241,7 @@ Voir aussi `docs/07-limites-et-couts.md`.
 - Vinted : l'API officielle n'est ouverte qu'aux comptes Vinted Pro autorisés par Vinted ; elle a été testée contre un faux serveur conforme à la documentation, pas contre Vinted (aucun jeton disponible). Elle ne donne accès ni aux messages, ni aux offres, ni aux vues. Sans elle, pas d'automatisation (conditions d'utilisation de Vinted) : mode assisté.
 - Le simulateur change l'étape de vos vrais articles (c'est voulu, pour tester le tableau de bord) : « Effacer la simulation » remet tout comme avant.
 - Stock sur le PC : un seul PC « maître ». Deux appareils qui modifient le même article en même temps : la dernière modification l'emporte, et un écran déjà ouvert ne se met à jour qu'au rechargement.
-- Sans sauvegarde du dossier `data/`, une panne du disque du PC fait perdre le stock.
+- La sauvegarde automatique protège d'une erreur ou d'une base abîmée ; elle ne protège d'une panne du disque que si son dossier est sur un autre disque.
 - Le regroupement automatique confond deux vêtements de même couleur photographiés à la suite sans séparateur : l'écran de vérification sert à corriger.
 - Les limites de fréquence sont en mémoire par instance. Pour un usage public intensif, branchez un stockage partagé (ex. Upstash Redis).
 - Le détourage ne vaut que la qualité du masque du fournisseur. Vérifiez les fines structures (cordons, franges) avec la vue « Retiré » ; en cas de doute, gardez l'original.

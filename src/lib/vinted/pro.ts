@@ -6,7 +6,7 @@ import type { Article, Photo } from "../types";
 import { normalizeText } from "../listing/category";
 import type { VintedAccount, VintedProMapping, VpiOntology } from "./types";
 
-export const emptyMapping = (): VintedProMapping => ({
+const emptyMapping = (): VintedProMapping => ({
   catalogId: null,
   sizeId: null,
   packageSizeId: null,
@@ -40,7 +40,7 @@ export function proBrand(a: Article, m = mappingOf(a)) {
   return (m.brand || (a.fields.marque.status === "confirmed" ? a.fields.marque.value : "")).trim();
 }
 
-export const leafOf = (o: VpiOntology | null, id: number | null) => (o && id !== null ? (o.leaves.find((l) => l.id === id) ?? null) : null);
+const leafOf = (o: VpiOntology | null, id: number | null) => (o && id !== null ? (o.leaves.find((l) => l.id === id) ?? null) : null);
 
 export function sizeOptions(o: VpiOntology | null, catalogId: number | null) {
   const leaf = leafOf(o, catalogId);

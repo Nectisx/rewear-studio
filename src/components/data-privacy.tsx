@@ -5,7 +5,7 @@ import { Gauge, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useStudio } from "@/lib/client/store";
 import { storageEstimate, wipeAllData } from "@/lib/client/db";
-import { DeviceList } from "./phone-link";
+import { DeviceList, LanAccess } from "./phone-link";
 import { readUsage, resetUsage, usageEstimate, USAGE_LABELS, type Usage, type UsageKind } from "@/lib/client/usage";
 import { Button } from "./ui/button";
 import { ConfirmDialog } from "./ui/primitives";
@@ -143,6 +143,9 @@ export function DataPanel() {
         <div className="mt-3">
           <h4 className="mb-1.5 text-xs font-medium text-fg-muted">Appareils reliés au PC</h4>
           <DeviceList />
+          <div className="mt-2">
+            <LanAccess />
+          </div>
         </div>
       )}
       {remote ? (
@@ -156,7 +159,7 @@ export function DataPanel() {
         open={confirm}
         onOpenChange={setConfirm}
         title="Supprimer toutes vos données ?"
-        description={`Vos ${articles} article(s) et ${photos} photo(s) (originaux, retouches, textes), vos préréglages, vos décors et le compteur de consommation seront définitivement effacés ${onPc ? "du PC (base et dossier de photos), avec la liste des téléphones reliés," : "de ce navigateur"}. Exportez d'abord ce que vous voulez garder : cette action est irréversible.`}
+        description={`Vos ${articles} article(s) et ${photos} photo(s) (originaux, retouches, textes), vos préréglages, vos décors et le compteur de consommation seront définitivement effacés ${onPc ? "du PC (base et dossier de photos), avec la liste des téléphones reliés," : "de ce navigateur"}. Exportez d'abord ce que vous voulez garder : cette action est irréversible.${onPc ? " Les sauvegardes (Réglages › Sauvegardes) ne sont pas effacées : supprimez leur dossier vous-même si vous le souhaitez." : ""}`}
         confirmLabel="Tout supprimer définitivement"
         danger
         onConfirm={() => {

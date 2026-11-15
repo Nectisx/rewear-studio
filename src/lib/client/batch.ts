@@ -194,6 +194,8 @@ export async function startBatch(articleIds: string[], opts: BatchOpts) {
     },
   });
   if (all.length) enqueuePhotos(all);
+  // fermer l'onglet arrêterait le lot : le navigateur demande confirmation tant qu'il tourne
+  if (typeof window !== "undefined") window.addEventListener("beforeunload", warnBeforeLeaving);
 
   // rédaction, un article après l'autre, en parallèle des photos
   const writer = (async () => {
@@ -251,6 +253,12 @@ export async function startBatch(articleIds: string[], opts: BatchOpts) {
   // « Lot terminé » veut dire enregistré : on n'attend pas la sauvegarde différée
   await flushNow();
   patch(() => ({ finishedAt: Date.now(), writing: null }));
+  if (typeof window !== "undefined") window.removeEventListener("beforeunload", warnBeforeLeaving);
+}
+
+function warnBeforeLeaving(e: BeforeUnloadEvent) {
+  e.preventDefault();
+  e.returnValue = "";
 }
 
 export function cancelBatch() {

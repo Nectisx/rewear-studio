@@ -6,10 +6,6 @@ import { putPreset, removePreset } from "./db";
 import { articlePhotos, getArticle, matchingVersions, updateArticle, updatePhoto, useStudio } from "./store";
 import { uid } from "./util";
 
-export function presetList(): Preset[] {
-  return Object.values(useStudio.getState().presets).sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name, "fr"));
-}
-
 export function defaultPreset(): Preset | undefined {
   return Object.values(useStudio.getState().presets).find((p) => p.isDefault);
 }
@@ -108,13 +104,4 @@ export function applyPreset(articleId: string, preset: Preset): string | null {
   });
   for (const p of articlePhotos(getArticle(articleId)!)) updatePhoto(p.id, (d) => applyPhotoSettings(d, s, { demo: a.demo }));
   return warning;
-}
-
-export function describePreset(s: PresetSettings, sceneLabel?: string) {
-  const parts: string[] = [];
-  parts.push(s.style === "scene" ? sceneLabel ?? "Scène IA" : s.style);
-  parts.push(`marge ${s.margin}`);
-  parts.push(s.frame === "portrait" ? "3:4" : s.frame === "carre" ? "carré" : "cadrage d'origine");
-  if (s.dewrinkle) parts.push("repassage IA");
-  return parts;
 }

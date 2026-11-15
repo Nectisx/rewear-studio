@@ -379,3 +379,94 @@ Non vérifié pendant cet audit, faute d'accès ou par choix :
 - la place disque réelle avec des milliers de photos de téléphone (estimée à partir de 4 photos de test) ;
 - les conditions officielles de Vinted, lues ici à travers des sources secondaires.
 
+
+---
+
+## Suivi des corrections (14 et 15 novembre 2026)
+
+Légende : ✅ fait · ◐ fait en partie · ⏸ en attente de ta décision (voir les questions) · ✗ pas encore fait.
+Le détail de chaque choix est dans `docs/05-decisions.md` (D61 à D76). Tout est sur la branche git `corrections-audit` du PC.
+
+| # | Statut | Ce qui a été fait |
+|---|---|---|
+| 1.1 | ✗ | Échelle de tailles de texte : à faire (beaucoup de fichiers touchés, gain visuel faible). |
+| 1.2 | ✗ | Couleurs d'alerte « de sens » : à faire avec 1.1. |
+| 1.3 | ✅ | Un seul arrondi (`rounded-lg`), `--radius-xl` retiré. |
+| 1.4 | ◐ | Le bandeau du mode démonstration n'est plus affiché dans la fiche (le badge suffit). En-tête de fiche sur une ligne : pas fait. |
+| 1.5 | ✅ | Titres de section sur une seule ligne. |
+| 1.6 | ✅ | « Clé IA requise » au lieu de « Nécessite FAL_K… ». |
+| 1.7 | ✅ | Réglage désactivé : seul l'interrupteur s'estompe, l'explication reste lisible. |
+| 1.8 | ✅ | Le titre de la fiche est un `<h1>`. |
+| 1.9 | ✅ | Interrupteurs : nom et description séparés pour les lecteurs d'écran. |
+| 1.10 | ✗ | Thème clair : pas fait. |
+| 2.1 | ◐ | Option a faite : chemin complet de la catégorie et bouton « Copier » pour chaque rappel dans le panneau. Option b (sélection automatique) : ⏸. |
+| 2.2 | ✅ | « Tout valider » dans la fiche et sous l'aperçu, sauf les photos repassées par IA. |
+| 2.3 | ✅ | Suppression annulable pendant 10 secondes. |
+| 2.4 | ✅ | Les messages renvoient vers Réglages › IA et services. |
+| 2.5 | ✅ | Avertissement du navigateur si tu fermes l'onglet pendant un lot. |
+| 2.6 | ✗ | Barème de prix (avec 10.4) : à faire. |
+| 2.7 | ✅ | Actions groupées : prix (± % ou ± €, jamais sous le plancher), état, étape. |
+| 2.8 | ✅ | « C'est publié » proposé 24 h, dans tous les onglets, et sur la page de l'annonce. |
+| 2.9 | ✅ | Touche « ? » : liste des raccourcis. |
+| 2.10 | ✗ | Dossier surveillé pour les photos du téléphone : à faire. |
+| 3.1 | ✗ | Découpage de `vinted-page.tsx` : à faire. |
+| 3.2 | ✅ | Code mort retiré ; `knip` le vérifie dans `npm run check`. |
+| 3.3 | ✅ | Un seul `eur()`, un seul `readCookie()`, une seule écriture de fichier limitée (fichiers et téléphone). |
+| 3.4 | ✅ | Enregistrements vérifiés par zod côté serveur. |
+| 3.5 | ✗ | Renommage `a_verifier` : à faire (touche la base et les adresses). |
+| 3.6 | ✅ | `error.tsx` et `global-error.tsx`. |
+| 3.7 | ✅ | Échec de Claude pour une réponse : noté dans la console et le journal. |
+| 3.8 | ✅ | `sharp` déclaré. |
+| 3.9 | ✅ | Avertissements de l'extension corrigés, crochet de test retiré. |
+| 4.1 | ◐ | Stock par paquets de 60 avec « Voir plus ». Requêtes côté serveur : pas fait. |
+| 4.2 | ✗ | Versions de schéma : à faire. |
+| 4.3 | ✗ | File de tâches dans le serveur : à faire (gros chantier). |
+| 4.4 | ✗ | Web Worker pour le traitement d'image : à faire. |
+| 4.5 | ⏸ | Garder ou retirer le mode « tout dans le navigateur » : ta décision. |
+| 4.6 | ✅ | `apiVersion: 2` ; le panneau dit laquelle des deux mettre à jour. |
+| 4.7 | ✗ | Règles sorties des composants Vinted : à faire avec 3.1. |
+| 5.1 | ✅ | Bouton « Diagnostic » dans le panneau. |
+| 5.2 | ✅ | Si aucun de tes messages n'est reconnu, le panneau le signale. |
+| 5.3 | ◐ | Nombre de photos trouvées affiché (panneau et diagnostic). Repère exact de la grille de Vinted : à relever sur vinted.fr. |
+| 5.4 | ✅ | Article retrouvé par le numéro de l'annonce ; titre seulement s'il est unique. |
+| 5.5 | ✅ | Shadow DOM fermé. |
+| 5.6 | ✅ | Ouverture automatique désactivée par défaut (réglable) ; panneau seulement sur Vendre, Messages et l'annonce à confirmer. |
+| 5.7 | ✅ | Icônes et version minimale de Chrome (110). |
+| 5.8 | ✅ | Copie : message clair si Chrome refuse. |
+| 5.9 | ✅ | API Navigation de Chrome, vérification régulière en secours. |
+| 6.1 | ◐ | Voir 4.1. |
+| 6.2 | ◐ | Barre latérale recalculée en arrière-plan, palette Ctrl+K fermée hors circuit. Les autres abonnements : pas faits. |
+| 6.3 | ✗ | Place sur le disque : ⏸ (garder les originaux ?). |
+| 6.4 | ✅ | 6 photos au plus, 1024 px pour les gros plans, 768 px pour les vues d'ensemble. |
+| 6.5, 6.6 | — | Rien à faire (voir l'audit). |
+| 6.7 | ✅ | Photos chargées 3 par 3. |
+| 7.1 | ✅ | Nom de site vérifié (403 sinon). |
+| 7.2 | ✅ | Écoute de ce PC seulement par défaut ; Wi-Fi ouvert à la demande. |
+| 7.3 | ◐ | Les clés ne sont jamais copiées dans les sauvegardes. Chiffrement Windows (DPAPI) : pas fait. |
+| 7.4 | ✅ | Jeton de l'extension gardé haché. |
+| 7.5 | ✅ | Conversations sans message depuis 180 jours effacées chaque jour. |
+| 8.1 | — | Rien à coder. |
+| 8.2 | ✅ | Mode copier-coller dans l'extension (réglage). |
+| 8.3 | ✅ | Voir 5.5 et 5.6. |
+| 8.4 | — | Le planning espace déjà les publications. |
+| 8.5 | ✅ | Relance des favoris : 4 par jour par défaut, avertissement à partir de 5. |
+| 8.6 | ⏸ | Essai réel de l'API officielle : demande un compte Vinted Pro autorisé. |
+| 9.1 | ✗ | Regroupement par IA locale : à faire (gros chantier). |
+| 9.2 | ⏸ | Essai de l'IA réelle : demande ta clé et ton accord sur un budget. |
+| 9.3 | ✗ | Jeu d'essai des consignes : à faire avec 9.2. |
+| 9.4 | ✅ | Consigne écrite pour un vendeur pro. |
+| 9.5 | ✅ | Numéro de photo d'un défaut vérifié. |
+| 9.6 | ✅ | Message d'acheteur neutralisé. |
+| 9.7 | ✗ | Choix du modèle Claude dans Réglages : à faire. |
+| 10.1 | ✅ | Sauvegarde automatique quotidienne et « Restaurer ». |
+| 10.2 | ✅ | Republication assistée dans l'extension. |
+| 10.3 | ✅ | Export CSV depuis Stock (filtre « Vendu » pour les ventes). |
+| 10.4 à 10.9 | ✗ | Barème, lots d'achat, reprise des anciennes annonces, statistiques, étiquettes QR, descriptions par catégorie : à faire. |
+| 11.1 | ◐ | git en place sur le PC (branche `corrections-audit`). Dépôt privé en ligne : ⏸. |
+| 11.2 | ◐ | 45 tests unitaires Vitest dans `tests/unit`, `npm test`. Les scénarios de bout en bout restent dans mon banc (Python) : ⏸. |
+| 11.3 | ✅ | Lint strict (`--max-warnings=0`). |
+| 11.4 | ◐ | `npm run check` (types, lint, knip, tests). Prettier : pas ajouté (il reformaterait tous les fichiers d'un coup). |
+| 11.5 | ✅ | Journal écrit `data/logs/`, gardé 14 jours, clés masquées. |
+| 11.6 | ✅ | README à jour (lancement local, sauvegarde, Wi-Fi, tests). |
+| 11.7 | ◐ | `__pycache__` ignoré. Le `package-lock.json` parasite dans ton dossier utilisateur : ⏸. |
+| 11.8 | ✅ | Dépendances à jour, `@types/node` 24. Reste 8 alertes « modérées » dans les outils de lint (correctif cassant, sans effet sur l'app). |

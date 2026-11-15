@@ -18,6 +18,7 @@ import { pollJob, readError, StepError } from "./jobs";
 import { getArticle, getPhoto, loadCapabilities, photoUsesCutout, updatePhoto, useStudio } from "./store";
 import { sleep, uid } from "./util";
 import { recordUsage, type UsageKind } from "./usage";
+import { missingKey } from "@/lib/keys-help";
 
 const SEGMENT_USAGE: Partial<Record<SegmentProvider, UsageKind>> = { local: "segment_local", photoroom: "segment_photoroom", fal: "segment_fal" };
 
@@ -148,7 +149,7 @@ async function processPhoto(id: string, signal: AbortSignal) {
 
     if (wantGen) {
       if (article.demo) throw new StepError("Le repassage IA n'est pas disponible sur l'article d'exemple.", false);
-      if (!caps.dewrinkle.available) throw new StepError("Repassage IA non configuré : ajoutez FAL_KEY côté serveur, ou désactivez le repassage.", false);
+      if (!caps.dewrinkle.available) throw new StepError(`${missingKey("fal", "Repassage IA")} Ou désactivez le repassage.`, false);
       imageKey = photo.job.pendingImageKey ?? (await dewrinkle(id, signal));
       const b = await getBlob(imageKey);
       if (!b) throw new StepError("Image repassée introuvable : relancez la photo.", true);

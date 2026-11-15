@@ -13,7 +13,7 @@ export class StepError extends Error {
 }
 
 /** Attente interrompue immédiatement si le traitement est annulé. */
-export function abortableSleep(ms: number, signal?: AbortSignal) {
+function abortableSleep(ms: number, signal?: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason ?? new DOMException("Annulé", "AbortError"));
     const t = setTimeout(() => {

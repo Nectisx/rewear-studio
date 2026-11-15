@@ -4,6 +4,7 @@ import { apiError, claimRequest, errorResponse, guard, releaseRequest, withSlot 
 import { falSceneSubmit } from "@/lib/server/segment/fal";
 import { scenePrompt } from "@/lib/server/prompts";
 import { SCENE_CATALOG } from "@/lib/constants";
+import { missingKey } from "@/lib/keys-help";
 
 export const maxDuration = 60;
 
@@ -17,7 +18,7 @@ const Body = z.object({
 /** Génère une scène réaliste (fond seul, sans vêtement). Renvoie 202 + { job }. */
 export async function POST(req: Request) {
   const cfg = getConfig();
-  if (!cfg.fal) return apiError("not_configured", "Scènes IA non configurées : ajoutez FAL_KEY côté serveur.", 503);
+  if (!cfg.fal) return apiError("not_configured", missingKey("fal", "Scènes IA"), 503);
   const blocked = guard(req, { bucket: "scene", perMinute: cfg.limits.scenePerMinute, maxBytes: 8_000 });
   if (blocked) return blocked;
 

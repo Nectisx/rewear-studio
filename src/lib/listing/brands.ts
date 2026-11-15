@@ -4,7 +4,7 @@ import { foldText } from "../stock";
  * Marques courantes en seconde main, pour repérer une faute de frappe (« Reebock » → « Reebok »).
  * Simple aide à la saisie : une marque absente de la liste n'est jamais refusée, et rien n'est corrigé sans clic.
  */
-export const KNOWN_BRANDS = [
+const KNOWN_BRANDS = [
   "Adidas", "Nike", "Reebok", "Puma", "Asics", "New Balance", "Converse", "Vans", "Fila", "Kappa", "Champion", "Ellesse", "Umbro", "Lacoste", "Le Coq Sportif",
   "Levi's", "Lee", "Wrangler", "Diesel", "Carhartt", "Dickies", "Timberland", "The North Face", "Columbia", "Patagonia", "Quechua", "Decathlon", "Kalenji", "Domyos",
   "Zara", "H&M", "Mango", "Bershka", "Pull&Bear", "Stradivarius", "Uniqlo", "Primark", "Kiabi", "Jules", "Celio", "Jennyfer", "Pimkie", "Promod", "Camaïeu", "Etam",

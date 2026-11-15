@@ -1,18 +1,14 @@
-import { createWriteStream } from "node:fs";
-import { mkdir, rename, rm } from "node:fs/promises";
-import path from "node:path";
-import { Readable, Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { rm } from "node:fs/promises";
 import { connection } from "next/server";
 import { blobPath, deleteBlobFiles, randomToken, recordBlob, store } from "@/lib/server/store/db";
 import { storeGuard } from "@/lib/server/store/access";
+import { MAX_UPLOAD_BYTES, writeLimited } from "@/lib/server/store/upload";
 
 /**
  * Boîte d'envoi : les photos prises au téléphone arrivent ici, puis l'écran « Import en masse »
  * du PC les récupère et les range dans le lot en cours.
  */
 
-const MAX_BYTES = 60 * 1024 * 1024;
 const MIME_RE = /^(image\/(jpeg|png|webp|heic|heif)|application\/octet-stream)$/;
 const err = (code: string, message: string, status: number) => Response.json({ error: { code, message, retryable: false } }, { status });
 
@@ -57,7 +53,7 @@ export async function POST(req: Request) {
   if (blocked) return blocked;
   const mime = (req.headers.get("content-type") ?? "application/octet-stream").split(";")[0].trim().toLowerCase();
   if (!MIME_RE.test(mime)) return err("bad_type", "Seules les photos (JPEG, PNG, WebP, HEIC) sont acceptées.", 415);
-  if (Number(req.headers.get("content-length") ?? "0") > MAX_BYTES) return err("too_large", "Photo trop lourde (60 Mo max).", 413);
+  if (Number(req.headers.get("content-length") ?? "0") > MAX_UPLOAD_BYTES) return err("too_large", "Photo trop lourde (60 Mo max).", 413);
   if (!req.body) return err("bad_request", "Photo vide.", 400);
   let fileName = "photo.jpg";
   try {
@@ -70,24 +66,12 @@ export async function POST(req: Request) {
   const id = `i_${randomToken(9)}`;
   const key = `in_${randomToken(12)}`;
   const file = blobPath(key);
-  const tmp = `${file}.tmp`;
-  await mkdir(path.dirname(file), { recursive: true });
-  let size = 0;
-  const limit = new Transform({
-    transform(chunk: Buffer, _e, cb) {
-      size += chunk.length;
-      if (size > MAX_BYTES) cb(new Error("too_large"));
-      else cb(null, chunk);
-    },
-  });
-  try {
-    await pipeline(Readable.fromWeb(req.body as import("node:stream/web").ReadableStream), limit, createWriteStream(tmp));
-    await rename(tmp, file);
-  } catch (e) {
-    await rm(tmp, { force: true });
-    if (e instanceof Error && e.message === "too_large") return err("too_large", "Photo trop lourde (60 Mo max).", 413);
+  const w = await writeLimited(req.body as ReadableStream<Uint8Array>, file);
+  if (!w.ok) {
+    if (w.reason === "too_large") return err("too_large", "Photo trop lourde (60 Mo max).", 413);
     return err("write_failed", "Écriture impossible sur le disque du PC.", 507);
   }
+  const size = w.size;
   if (size === 0) {
     await rm(file, { force: true });
     return err("bad_request", "Photo vide.", 400);

@@ -42,12 +42,6 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function formatBytes(n: number) {
-  if (n < 1024) return `${n} o`;
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} Ko`;
-  return `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`;
-}
-
 export function formatDate(ts: number) {
   const d = new Date(ts);
   const now = new Date();

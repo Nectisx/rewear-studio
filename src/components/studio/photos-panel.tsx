@@ -67,6 +67,7 @@ import { ConfirmDialog, Dialog, SectionTitle, Segmented } from "../ui/primitives
 import { StoredImage } from "../stored-image";
 import { DropZone, PhotoInputs, type PhotoInputsHandle } from "../photo-inputs";
 import { reportImport } from "../dashboard/dashboard";
+import { missingKey } from "@/lib/keys-help";
 
 export interface Selection {
   mode: boolean;
@@ -405,7 +406,7 @@ function BulkBar({ article, photos, selection }: { article: Article; photos: Pho
   const allKeep = sel.length > 0 && sel.every((p) => p.keepOriginalBackground);
   const allExcluded = sel.length > 0 && sel.every((p) => !p.includeInExport);
   const toProcess = sel.filter((p) => photoNeedsSegmentation(p, article) || p.job.status === "error").length;
-  const dewrinkleReason = noneReason ?? (article.demo ? "Indisponible sur l'article d'exemple." : !caps?.dewrinkle.available ? "Repassage IA non configuré (FAL_KEY)." : null);
+  const dewrinkleReason = noneReason ?? (article.demo ? "Indisponible sur l'article d'exemple." : !caps?.dewrinkle.available ? missingKey("fal", "Repassage IA") : null);
 
   return (
     <div className="mt-3 grid gap-2 rounded-2xl border border-white/15 bg-white/[0.04] p-2.5" role="toolbar" aria-label="Actions sur les photos sélectionnées">
@@ -520,7 +521,7 @@ function BulkBar({ article, photos, selection }: { article: Article; photos: Pho
 
 function PhotoMenu({ photo, index, count }: { photo: Photo; index: number; count: number }) {
   const item =
-    "focus-ring flex h-10 cursor-pointer select-none items-center gap-2.5 rounded-xl px-3 text-[13px] text-fg outline-none data-[highlighted]:bg-white/[0.08] data-[disabled]:pointer-events-none data-[disabled]:opacity-40";
+    "focus-ring flex h-10 cursor-pointer select-none items-center gap-2.5 rounded-lg px-3 text-[13px] text-fg outline-none data-[highlighted]:bg-white/[0.08] data-[disabled]:pointer-events-none data-[disabled]:opacity-40";
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -705,7 +706,7 @@ function ScenePicker({ article }: { article: Article }) {
 
   const generate = async (catalogId: string, description?: string, label?: string) => {
     if (!available) {
-      toast.message("Scènes IA indisponibles", { description: "Ajoutez FAL_KEY côté serveur pour générer des fonds réalistes. Les fonds sans IA restent disponibles." });
+      toast.message("Scènes IA indisponibles", { description: "Ajoutez une clé fal.ai dans Réglages › IA et services pour générer des fonds réalistes. Les fonds sans IA restent disponibles." });
       return;
     }
     try {
@@ -747,7 +748,7 @@ function ScenePicker({ article }: { article: Article }) {
           </span>
           <span className="block px-2 py-1.5">
             <span className="block truncate text-[11.5px] font-medium sm:text-[12.5px]">{label}</span>
-            <span className="block truncate text-[10.5px] text-fg-subtle sm:text-[11px]">{job ?? (scene ? hint : available ? "Générer · 1 image IA" : "Nécessite FAL_KEY")}</span>
+            <span className="block truncate text-[10.5px] text-fg-subtle sm:text-[11px]">{job ?? (scene ? hint : available ? "Générer · 1 image IA" : "Clé IA requise")}</span>
           </span>
         </button>
         {scene && !job && (
@@ -849,7 +850,7 @@ function CustomSceneDialog({ open, onOpenChange, onGenerate }: { open: boolean; 
           <label htmlFor="scene-label" className="mb-1.5 block text-[13px] font-medium">
             Nom
           </label>
-          <input id="scene-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex. Tapis noir et plante" className="focus-ring h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3.5 text-sm" />
+          <input id="scene-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex. Tapis noir et plante" className="focus-ring h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3.5 text-sm" />
         </div>
         <div>
           <label htmlFor="scene-desc" className="mb-1.5 block text-[13px] font-medium">
@@ -862,7 +863,7 @@ function CustomSceneDialog({ open, onOpenChange, onGenerate }: { open: boolean; 
             rows={3}
             onChange={(e) => setDesc(e.target.value)}
             placeholder="Ex. un tapis noir à poils ras avec une plante verte dans un coin, lumière du jour"
-            className="focus-ring w-full rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm leading-relaxed"
+            className="focus-ring w-full rounded-lg border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm leading-relaxed"
           />
           <p className="mt-1 text-[11.5px] text-fg-subtle">{desc.length}/300 · le centre de l&apos;image est laissé libre pour le vêtement.</p>
         </div>

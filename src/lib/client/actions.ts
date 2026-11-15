@@ -14,6 +14,7 @@ import {
   getArticle,
   newArticle,
   photoNeedsSegmentation,
+  isGenerativeChoice,
   photoUsesCutout,
   matchingVersions,
   assignRole,
@@ -46,7 +47,7 @@ function presetForArticle(articleId: string) {
 }
 
 /** Brouillon vide : aucune photo, aucune information, aucun texte. */
-export function isEmptyArticle(a: Article) {
+function isEmptyArticle(a: Article) {
   return !a.photoIds.length && !a.listing.title && !Object.values(a.fields).some((f) => f.value.trim()) && !a.defects.length && !a.measurements.length;
 }
 
@@ -242,7 +243,7 @@ export function createArticleFromPrepared(photos: PreparedPhotoRef[]): { id: str
  * (étiquette, détail). Ne touche qu'aux rôles devinés automatiquement, jamais à un rôle choisi par vous
  * ou par l'IA ; l'ordre n'est revu que si vous ne l'avez pas choisi.
  */
-export function autoAssignRoles(articleId: string): string | null {
+function autoAssignRoles(articleId: string): string | null {
   const a = getArticle(articleId);
   if (!a || a.demo) return null;
   const photos = articlePhotos(a);
@@ -412,10 +413,6 @@ export function photosToProcess(articleId: string, opts?: { onlyFailed?: boolean
 
 const generating = new Set<string>();
 
-export function isGenerating(articleId: string) {
-  return generating.has(articleId);
-}
-
 /** Action principale : améliorer les photos et rédiger l'annonce (protégée contre les clics répétés). */
 export async function generateAll(articleId: string, opts: { photos: boolean; text: boolean }) {
   if (generating.has(articleId)) return;
@@ -454,8 +451,14 @@ export function retryFailed(articleId: string) {
   if (segment.length) enqueuePhotos(segment);
 }
 
-export function regeneratePhoto(photoId: string) {
-  enqueuePhotos([photoId]);
+/**
+ * Photos qu'un seul clic peut valider : retouchées, incluses, pas en cours de traitement.
+ * Les photos repassées par IA (génératives) restent à comparer et valider une par une.
+ */
+export function photosToValidate(a: Article, photos: Photo[]) {
+  return photos.filter(
+    (p) => p.includeInExport && p.review !== "validated" && !photoNeedsSegmentation(p, a) && p.job.status !== "running" && p.job.status !== "queued" && p.job.status !== "error" && !isGenerativeChoice(p, a),
+  );
 }
 
 export function validatePhotos(articleId: string, ids?: string[]) {

@@ -11,7 +11,7 @@ import { applyPreset, deletePreset, savePreset, setDefaultPreset, settingsFromAr
 import { Button } from "./ui/button";
 import { ConfirmDialog, Dialog, Segmented, SliderField, Toggle } from "./ui/primitives";
 
-export function presetSummary(s: PresetSettings, sceneLabel?: string): string[] {
+function presetSummary(s: PresetSettings, sceneLabel?: string): string[] {
   return [
     s.style === "scene" ? (sceneLabel ?? "Scène IA") : STYLE_LABELS[s.style].label,
     `Marge ${MARGIN_LABELS[s.margin].label.toLowerCase()}`,
@@ -23,7 +23,7 @@ export function presetSummary(s: PresetSettings, sceneLabel?: string): string[] 
 }
 
 /** Éditeur de préréglage (création ou modification). */
-export function PresetEditor({
+function PresetEditor({
   open,
   onOpenChange,
   preset,
@@ -110,7 +110,7 @@ function PresetEditorInner({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Ex. Tapis noir repassé"
-            className="focus-ring h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3.5 text-sm"
+            className="focus-ring h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3.5 text-sm"
             autoFocus
           />
         </div>
@@ -135,7 +135,7 @@ function PresetEditorInner({
                   }
                 })
               }
-              className="focus-ring h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-sm"
+              className="focus-ring h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm"
             >
               <optgroup label="Fonds (sans IA)">
                 {STYLE_ORDER.map((st) => (
@@ -214,7 +214,7 @@ function PresetEditorInner({
                 <Shirt className="size-4" aria-hidden /> Repassage IA
               </span>
             }
-            hint={caps?.dewrinkle.available ? "Retire les plis (génératif, à valider photo par photo). Jamais sur les gros plans." : "Nécessite FAL_KEY côté serveur."}
+            hint={caps?.dewrinkle.available ? "Retire les plis (génératif, à valider photo par photo). Jamais sur les gros plans." : "Nécessite une clé fal.ai (Réglages › IA et services)."}
           />
         </div>
 

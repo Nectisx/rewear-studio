@@ -13,6 +13,7 @@ import { PageBody, PageHeader, Panel } from "../shell/app-shell";
 import { PhoneLinkDialog } from "../phone-link";
 import { DataPanel, UsagePanel } from "../data-privacy";
 import { ExtensionPanel } from "./extension-panel";
+import { BackupCard } from "./backup-card";
 
 async function call(method: "GET" | "PUT", body?: unknown): Promise<AiSettingsInfo> {
   const res = await fetch("/api/settings/ai", { method, cache: "no-store", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -100,6 +101,7 @@ export function AiSettings() {
           </Button>
         </Panel>
         <ExtensionPanel local={storage?.mode === "pc" && !!storage.local} />
+        {storage?.mode === "pc" && <BackupCard local={!!storage.local} />}
         <div className="card p-4 xl:col-span-2">
           <UsagePanel />
           <div className="mt-4">

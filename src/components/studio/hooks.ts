@@ -29,7 +29,7 @@ export function useMediaQuery(q: string) {
 }
 
 /** Aperçu rendu d'une photo, avec léger anti-rebond (curseurs) et conservation de l'image précédente. */
-export function stageOf(a: Article): Stage {
+function stageOf(a: Article): Stage {
   return { style: a.style, sceneId: a.sceneId, margin: a.margin };
 }
 

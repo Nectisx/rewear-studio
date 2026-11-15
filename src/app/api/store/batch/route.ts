@@ -3,6 +3,7 @@ import { deleteBlobFiles, deleteRecord, getRecord, photosOfArticle, putRecord, R
 import { storeGuard } from "@/lib/server/store/access";
 import { photoBlobKeys } from "@/lib/photo-keys";
 import type { Article, Photo, Scene } from "@/lib/types";
+import { RECORD_SCHEMAS } from "@/lib/schemas";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -29,7 +30,13 @@ export async function POST(req: Request) {
     return bad("Requête invalide.");
   }
   for (const kind of RECORD_KINDS) {
-    for (const v of body.put?.[kind] ?? []) if (!v || typeof v !== "object" || typeof v.id !== "string" || !ID_RE.test(v.id)) return bad("Enregistrement invalide.");
+    for (const v of body.put?.[kind] ?? []) {
+      const r = RECORD_SCHEMAS[kind].safeParse(v);
+      if (!r.success) {
+        const where = r.error.issues[0]?.path.join(".") || "?";
+        return bad(`Enregistrement invalide (${kind}${v && typeof v === "object" && "id" in v ? ` ${String((v as { id: unknown }).id).slice(0, 40)}` : ""} : ${where}).`);
+      }
+    }
     for (const id of body.delete?.[kind] ?? []) if (typeof id !== "string" || !ID_RE.test(id)) return bad("Identifiant invalide.");
   }
   for (const k of body.deleteBlobs ?? []) if (typeof k !== "string" || !ID_RE.test(k)) return bad("Clé de fichier invalide.");

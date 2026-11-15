@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Article } from "@/lib/types";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { Dialog } from "radix-ui";
@@ -48,11 +49,14 @@ const ACTIONS: { label: string; href: string; words: string }[] = [
   { label: "Activer l'IA (clés des services)", href: "/reglages", words: "ia clé claude photoroom fal" },
 ];
 
+const NO_ARTICLES: Record<string, Article> = {};
+
 /** Palette Ctrl/Cmd+K : articles (référence, titre, emplacement), pages et actions. */
 export function CommandPalette() {
   const router = useRouter();
-  const articles = useStudio((s) => s.articles);
   const [open, setOpen] = useState(false);
+  // palette fermée : elle ne suit pas les articles, donc une saisie dans une fiche ne la recalcule pas
+  const articles = useStudio((s) => (open ? s.articles : NO_ARTICLES));
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
@@ -136,7 +140,7 @@ export function CommandPalette() {
       >
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm data-[state=open]:animate-fade-in" />
-          <Dialog.Content className="fixed left-1/2 top-[12vh] z-[81] w-[min(94vw,620px)] -translate-x-1/2 overflow-hidden rounded-xl border border-white/10 bg-ink-850 shadow-2xl focus:outline-none data-[state=open]:animate-fade-up" data-testid="palette">
+          <Dialog.Content className="fixed left-1/2 top-[12vh] z-[81] w-[min(94vw,620px)] -translate-x-1/2 overflow-hidden rounded-lg border border-white/10 bg-ink-850 shadow-2xl focus:outline-none data-[state=open]:animate-fade-up" data-testid="palette">
             <Dialog.Title className="sr-only">Rechercher</Dialog.Title>
             <Dialog.Description className="sr-only">Articles, pages et actions. Flèches pour choisir, Entrée pour ouvrir.</Dialog.Description>
             <div className="flex items-center gap-2 border-b border-white/[0.07] px-4">

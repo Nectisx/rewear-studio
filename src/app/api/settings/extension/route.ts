@@ -3,7 +3,8 @@ import { randomBytes } from "node:crypto";
 import { storeGuard } from "@/lib/server/store/access";
 import path from "node:path";
 import { existsSync } from "node:fs";
-import { maskKey, readSecrets, writeSecrets } from "@/lib/server/secrets";
+import { readSecrets, writeSecrets } from "@/lib/server/secrets";
+import { extTokenHash, extTokenHint } from "@/lib/server/ext";
 
 /** Dossier de l'extension à charger dans Chrome (« Charger l'extension non empaquetée »). */
 function folder() {
@@ -16,8 +17,9 @@ export async function GET(req: Request) {
   await connection();
   const { blocked } = storeGuard(req, { localOnly: true });
   if (blocked) return blocked;
-  const t = readSecrets().extToken;
-  return Response.json({ configured: !!t, masked: t ? maskKey(t) : null, folder: folder() });
+  const s = readSecrets();
+  const masked = s.extTokenHint ?? (s.extToken ? extTokenHint(s.extToken) : null);
+  return Response.json({ configured: !!(s.extTokenHash || s.extToken), masked, folder: folder() });
 }
 
 export async function POST(req: Request) {
@@ -25,8 +27,13 @@ export async function POST(req: Request) {
   const { blocked } = storeGuard(req, { localOnly: true });
   if (blocked) return blocked;
   const token = `rwx_${randomBytes(24).toString("base64url")}`;
-  writeSecrets((cur) => ({ ...cur, extToken: token }));
-  return Response.json({ configured: true, masked: maskKey(token), token, folder: folder() });
+  // seule l'empreinte est gardée : le jeton en clair n'est montré qu'une fois, ici
+  writeSecrets((cur) => {
+    const next = { ...cur, extTokenHash: extTokenHash(token), extTokenHint: extTokenHint(token) };
+    delete next.extToken;
+    return next;
+  });
+  return Response.json({ configured: true, masked: extTokenHint(token), token, folder: folder() });
 }
 
 export async function DELETE(req: Request) {
@@ -36,6 +43,8 @@ export async function DELETE(req: Request) {
   writeSecrets((cur) => {
     const next = { ...cur };
     delete next.extToken;
+    delete next.extTokenHash;
+    delete next.extTokenHint;
     return next;
   });
   return Response.json({ configured: false, masked: null, folder: folder() });

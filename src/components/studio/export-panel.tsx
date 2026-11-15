@@ -155,7 +155,7 @@ export function ExportPanel({ article, photos }: { article: Article; photos: Pho
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
           {included.map((p, i) => (
             <li key={p.id} className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-2 pr-3">
-              <FinalThumb photo={p} article={article} alt="" className="size-12 shrink-0 rounded-xl" maxEdge={160} />
+              <FinalThumb photo={p} article={article} alt="" className="size-12 shrink-0 rounded-lg" maxEdge={160} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-mono text-[12px] text-fg">{photoFileName(article, p, i, prefs.format)}</p>
                 <p className="text-[11.5px] text-fg-subtle">

@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { ArrowLeft, Check, Download, FlaskConical, Images, Layers, LoaderCircle, PackageCheck, Send, Sparkles, Type } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Download, FlaskConical, Images, Layers, LoaderCircle, PackageCheck, Send, Sparkles, Type } from "lucide-react";
 import { toast } from "sonner";
 import { useStudio, photoNeedsSegmentation, reviewChecklist, getArticle, missingReasons } from "@/lib/client/store";
 import { useVinted } from "@/lib/client/vinted";
 import { useShellCrumbs } from "../shell/app-shell";
 import { ArticlePager, useArticleNav } from "./article-nav";
-import { ensureShots, generateAll } from "@/lib/client/actions";
+import { ensureShots, generateAll, photosToValidate, validatePhotos } from "@/lib/client/actions";
 import { isTextBusy } from "@/lib/client/textgen";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/primitives";
@@ -233,6 +233,7 @@ function StudioView({ id }: { id: string }) {
   );
 
   const reasons = missingReasons(article, photos);
+  const quickValidate = photosToValidate(article, photos);
   const current = Math.max(0, STEPS.findIndex((st) => !stepDone[st.id]));
   const go = (st: Step) => (desktop ? showColumn(st) : setStep(st));
   const next: { kind: "import" | "generate" | "check" | "listing" | "publish" | "export"; node: React.ReactNode } = !photos.length
@@ -243,9 +244,25 @@ function StudioView({ id }: { id: string }) {
         ? {
             kind: "check",
             node: (
-              <Button variant="primary" icon={<Layers className="size-4" />} onClick={() => go("presentation")}>
-                Vérifier les photos
-              </Button>
+              <span className="flex gap-2">
+                {quickValidate.length > 0 && (
+                  <Button
+                    variant="secondary"
+                    icon={<CheckCheck className="size-4" />}
+                    title="Les photos repassées par IA restent à comparer et valider une par une."
+                    data-testid="validate-all"
+                    onClick={() => {
+                      validatePhotos(article.id, quickValidate.map((p) => p.id));
+                      toast.success(`${quickValidate.length} photo${quickValidate.length > 1 ? "s validées" : " validée"}.`);
+                    }}
+                  >
+                    Tout valider ({quickValidate.length})
+                  </Button>
+                )}
+                <Button variant="primary" icon={<Layers className="size-4" />} onClick={() => go("presentation")}>
+                  Vérifier les photos
+                </Button>
+              </span>
             ),
           }
         : !stepDone.annonce
@@ -283,7 +300,7 @@ function StudioView({ id }: { id: string }) {
             <ArrowLeft className="size-5" />
           </Link>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold tracking-tight">{article.listing.title || "Article sans titre"}</p>
+            <h1 className="truncate text-sm font-semibold tracking-tight">{article.listing.title || "Article sans titre"}</h1>
             <div className="mt-0.5 flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
               <LifecycleBadge value={lifecycleOf(article)} busy={article.status === "traitement"} className="h-5 px-2 text-[10.5px]" />
               <span className="text-[11px] text-fg-subtle">{stockOf(article).ref}</span>
@@ -334,7 +351,7 @@ function StudioView({ id }: { id: string }) {
               onClick={() => setStep(s.id)}
               aria-current={step === s.id ? "step" : undefined}
               className={clsx(
-                "focus-ring flex h-11 flex-col items-center justify-center rounded-xl text-[11px] font-medium transition-colors",
+                "focus-ring flex h-11 flex-col items-center justify-center rounded-lg text-[11px] font-medium transition-colors",
                 step === s.id ? "bg-primary text-white" : "text-fg-muted hover:bg-white/[0.05]",
               )}
             >

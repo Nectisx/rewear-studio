@@ -67,7 +67,7 @@ function SnippetManager({ open, onOpenChange }: { open: boolean; onOpenChange: (
     >
       <ul className="grid gap-4">
         {snippets.map((s, i) => (
-          <li key={s.id} className="grid gap-2 rounded-xl border border-white/[0.08] p-3" data-testid="snippet-item">
+          <li key={s.id} className="grid gap-2 rounded-lg border border-white/[0.08] p-3" data-testid="snippet-item">
             <div className="flex items-center gap-2">
               <input
                 value={s.name}
@@ -75,7 +75,7 @@ function SnippetManager({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 placeholder="Nom du bloc (ex. Lots)"
                 aria-label={`Nom du bloc ${i + 1}`}
                 onChange={(e) => patch(s.id, { name: e.target.value })}
-                className="focus-ring h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-sm"
+                className="focus-ring h-10 min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 text-sm"
               />
               <Button size="icon-sm" variant="ghost" aria-label={`Supprimer le bloc ${s.name || i + 1}`} onClick={() => save(snippets.filter((x) => x.id !== s.id))}>
                 <Trash2 className="size-4" />
@@ -88,7 +88,7 @@ function SnippetManager({ open, onOpenChange }: { open: boolean; onOpenChange: (
               placeholder="Texte ajouté à la fin de la description"
               aria-label={`Texte du bloc ${i + 1}`}
               onChange={(e) => patch(s.id, { text: e.target.value })}
-              className="focus-ring w-full resize-y rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm leading-relaxed"
+              className="focus-ring w-full resize-y rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm leading-relaxed"
             />
             <Toggle checked={s.auto} onChange={(v) => patch(s.id, { auto: v })} label="L'ajouter à chaque description rédigée" hint="À la fin du texte, dès la prochaine rédaction ou régénération." />
           </li>

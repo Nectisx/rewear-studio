@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import clsx from "clsx";
 
 export const inputCls =
-  "focus-ring h-10 w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 text-sm placeholder:text-fg-subtle aria-[invalid=true]:border-amber-300/50";
+  "focus-ring h-10 w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 text-sm placeholder:text-fg-subtle aria-[invalid=true]:border-amber-300/50";
 
 /** Champ texte enregistré à la sortie du champ (ou Entrée), avec validation. */
 export function CommitField({

@@ -4,7 +4,7 @@ import { AppShell } from "@/components/shell/app-shell";
 
 export default function StudioPage({ params }: PageProps<"/studio/[id]">) {
   return (
-    <AppShell active="studio" crumbs={[{ label: "Stock", href: "/stock" }, { label: "Article" }]} fill aiBanner>
+    <AppShell active="studio" crumbs={[{ label: "Stock", href: "/stock" }, { label: "Article" }]} fill>
       <Suspense fallback={<div className="min-h-[60dvh]" aria-busy="true" />}>
         {params.then(({ id }) => (
           <Studio id={id} />

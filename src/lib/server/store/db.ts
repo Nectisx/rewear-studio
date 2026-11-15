@@ -171,16 +171,20 @@ export function usage() {
 }
 
 /** Efface toute la base et tous les fichiers (« Supprimer toutes mes données »). */
+/** Ferme la base (elle se rouvre d'elle-même au prochain accès). */
+export function closeStore() {
+  if (!g.__rewearDb) return;
+  try {
+    g.__rewearDb.db.close();
+  } catch {
+    // déjà fermée
+  }
+  g.__rewearDb = undefined;
+}
+
 export function wipeStore() {
   const dir = dataDir();
-  if (g.__rewearDb) {
-    try {
-      g.__rewearDb.db.close();
-    } catch {
-      // déjà fermée
-    }
-    g.__rewearDb = undefined;
-  }
+  closeStore();
   for (const f of ["rewear.sqlite", "rewear.sqlite-wal", "rewear.sqlite-shm"]) rmSync(path.join(/* turbopackIgnore: true */ dir, f), { force: true });
   const files = path.join(dir, "fichiers");
   if (existsSync(files)) {
@@ -189,6 +193,8 @@ export function wipeStore() {
       if (statSync(p).isDirectory()) rmSync(p, { recursive: true, force: true });
     }
   }
+  // le journal écrit du serveur peut citer des références ou des titres : effacé aussi
+  rmSync(path.join(/* turbopackIgnore: true */ dir, "logs"), { recursive: true, force: true });
   store();
 }
 

@@ -4,10 +4,22 @@ const status = (text, ok) => {
   $("status").className = ok ? "ok" : "ko";
 };
 
-chrome.storage.local.get({ url: "http://localhost:3000", token: "" }).then((c) => {
+chrome.storage.local.get({ url: "http://localhost:3000", token: "", prefs: null }).then((c) => {
   $("url").value = c.url;
   $("token").value = c.token;
+  const p = { autoOpen: false, fillMode: "remplir", ...(c.prefs || {}) };
+  $("autoOpen").checked = !!p.autoOpen;
+  for (const r of document.querySelectorAll('input[name="fillMode"]')) r.checked = r.value === p.fillMode;
 });
+
+// les réglages du panneau s'appliquent tout de suite, sans « Enregistrer »
+const savePrefs = async () => {
+  const fillMode = document.querySelector('input[name="fillMode"]:checked')?.value === "copier" ? "copier" : "remplir";
+  await chrome.storage.local.set({ prefs: { autoOpen: $("autoOpen").checked, fillMode } });
+  $("prefStatus").textContent = "Réglage enregistré.";
+};
+$("autoOpen").addEventListener("change", savePrefs);
+for (const r of document.querySelectorAll('input[name="fillMode"]')) r.addEventListener("change", savePrefs);
 
 $("save").addEventListener("click", async () => {
   const url = $("url").value.trim().replace(/\/+$/, "") || "http://localhost:3000";

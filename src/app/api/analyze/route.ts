@@ -6,6 +6,7 @@ import { claudeJSON } from "@/lib/server/anthropic";
 import { ANALYSIS_SCHEMA, ANALYSIS_SYSTEM } from "@/lib/server/prompts";
 import { ROLE_LABELS } from "@/lib/constants";
 import type { AnalysisResult, PhotoRole } from "@/lib/types";
+import { missingKey } from "@/lib/keys-help";
 
 export const maxDuration = 120;
 
@@ -29,7 +30,7 @@ const Body = z.object({
 export async function POST(req: Request) {
   const cfg = getConfig();
   if (!cfg.anthropic) {
-    return apiError("not_configured", "Analyse IA non configurée : ajoutez ANTHROPIC_API_KEY côté serveur.", 503);
+    return apiError("not_configured", missingKey("claude", "Analyse IA"), 503);
   }
   const blocked = guard(req, { bucket: "analyze", perMinute: cfg.limits.analyzePerMinute, maxBytes: MAX_BYTES });
   if (blocked) return blocked;

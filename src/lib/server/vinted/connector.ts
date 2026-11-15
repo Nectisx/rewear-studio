@@ -90,7 +90,7 @@ const QUESTIONS = [
 ];
 const nice = (n: number) => (n < 10 ? Math.round(n * 2) / 2 : Math.round(n));
 
-export class MockVinted implements VintedConnector {
+class MockVinted implements VintedConnector {
   readonly kind = "simulateur" as const;
 
   publish(input: PublishInput, now: number): Listing {
@@ -224,7 +224,7 @@ export class MockVinted implements VintedConnector {
 // Vinted réel, en mode assisté (aucune action automatique sur vinted.fr)
 // ---------------------------------------------------------------------------
 
-export class AssistedVinted implements VintedConnector {
+class AssistedVinted implements VintedConnector {
   readonly kind = "assiste" as const;
   publish() {
     return null;

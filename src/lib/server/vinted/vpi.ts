@@ -12,7 +12,7 @@ import type { VpiOntology } from "@/lib/vinted/types";
 
 export type VpiEnv = "sandbox" | "production";
 
-export const VPI_BASES: Record<VpiEnv, string> = {
+const VPI_BASES: Record<VpiEnv, string> = {
   production: "https://pro.svc.vinted.com",
   sandbox: "https://pro-public-sandbox.svc.vinted.com",
 };
@@ -39,7 +39,7 @@ export function splitToken(token: string) {
   return { accessKey: parts[0], signingKey: parts[1] };
 }
 
-export function signRequest(signingKey: string, ts: number, method: string, pathWithQuery: string, accessKey: string, body: string) {
+function signRequest(signingKey: string, ts: number, method: string, pathWithQuery: string, accessKey: string, body: string) {
   return createHmac("sha256", signingKey).update([String(ts), method.toUpperCase(), pathWithQuery, accessKey, body].join(".")).digest("hex");
 }
 
@@ -51,7 +51,7 @@ const MESSAGES: Record<number, string> = {
   429: "Trop de requêtes : Vinted demande de ralentir.",
 };
 
-export async function vpiRequest<T>(env: VpiEnv, token: string, method: "GET" | "POST" | "PUT" | "DELETE", pathWithQuery: string, body?: unknown, accept = "application/json"): Promise<T> {
+async function vpiRequest<T>(env: VpiEnv, token: string, method: "GET" | "POST" | "PUT" | "DELETE", pathWithQuery: string, body?: unknown, accept = "application/json"): Promise<T> {
   const { accessKey, signingKey } = splitToken(token);
   const raw = body === undefined ? "" : JSON.stringify(body);
   const ts = Math.floor(Date.now() / 1000);
@@ -105,7 +105,7 @@ const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" &
 const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
 const ids = (v: unknown) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
 
-export function normalizeOntology(raw: unknown, source: "v1" | "v2", now: number): VpiOntology {
+function normalizeOntology(raw: unknown, source: "v1" | "v2", now: number): VpiOntology {
   const r = (raw ?? {}) as Any;
   const e = (source === "v1" ? (r.enumerations as Any) : r) ?? {};
   const version = (r.version as Any) ?? {};

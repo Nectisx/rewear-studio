@@ -153,7 +153,7 @@ export function BulkImport() {
             </div>
           </div>
           {!total && (
-            <p className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-2.5 text-xs leading-relaxed text-fg-muted">
+            <p className="mt-4 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3.5 py-2.5 text-xs leading-relaxed text-fg-muted">
               <strong className="text-fg">Astuce :</strong> photographiez une feuille blanche (ou votre main) entre deux vêtements. Cette photo
               « séparateur » rend le tri presque parfait, puis elle est écartée automatiquement.
             </p>

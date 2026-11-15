@@ -73,7 +73,7 @@ export function getSource(key: string): Promise<Source> {
   return p;
 }
 
-export function getMask(version: PhotoVersion, W: number, H: number): Promise<MaskData> {
+function getMask(version: PhotoVersion, W: number, H: number): Promise<MaskData> {
   const k = `${version.maskKey}:${W}x${H}`;
   let p = maskCache.get(k);
   if (!p) {
@@ -90,7 +90,7 @@ export function getMask(version: PhotoVersion, W: number, H: number): Promise<Ma
   return p;
 }
 
-export function getStats(version: PhotoVersion, mask: MaskData): MaskStats {
+function getStats(version: PhotoVersion, mask: MaskData): MaskStats {
   let s = statsCache.get(version.maskKey);
   if (!s) {
     s = maskStats(mask);
@@ -116,7 +116,7 @@ export function forgetPhoto(photoId: string) {
 }
 
 /** Pixels de l'article pour une version : image repassée (générative) ou image d'origine. */
-export function versionSourceKey(photo: Photo, version: PhotoVersion | null) {
+function versionSourceKey(photo: Photo, version: PhotoVersion | null) {
   return version?.imageKey ?? photo.workKey;
 }
 
@@ -129,7 +129,7 @@ export interface AutoParams {
   ev: number;
 }
 
-export async function getAutoParams(photo: Photo, version: PhotoVersion | null): Promise<AutoParams> {
+async function getAutoParams(photo: Photo, version: PhotoVersion | null): Promise<AutoParams> {
   const srcKey = versionSourceKey(photo, version);
   const k = `${srcKey}:${version?.maskKey ?? "none"}`;
   const cached = autoCache.get(k);
@@ -203,7 +203,7 @@ function buildLuts(gains: [number, number, number], ev: number): Uint8Array[] {
   });
 }
 
-export function effectiveTone(adjust: PhotoAdjust, auto: AutoParams) {
+function effectiveTone(adjust: PhotoAdjust, auto: AutoParams) {
   const warm = adjust.warmth / 100;
   // intensité : 0 = pas de correction auto, 1 = correction auto complète (déjà plafonnée)
   const k = adjust.auto ? Math.min(1, Math.max(0, (adjust.intensity ?? 100) / 100)) : 0;

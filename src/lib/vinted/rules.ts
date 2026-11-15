@@ -1,12 +1,11 @@
 import type { Article } from "../types";
-import { CONDITIONS } from "../constants";
 import { normalizeText } from "../listing/category";
 import type { OfferDecision, VintedSettings } from "./types";
+import { eur } from "../format";
 
 /** Règles pures (sans accès réseau ni base) : plancher, négociation, republication, réponses, créneaux. */
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
-const eur = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} €`;
 
 /** Prix plancher : prix d'achat + marge minimale ; sans prix d'achat, un pourcentage du prix demandé. */
 export function floorOf(a: Article, s: VintedSettings): number | null {
@@ -181,15 +180,15 @@ export function replyFromSheet(intent: Intent, a: Article, s: VintedSettings): s
   }
 }
 
-export const isVintedCondition = (v: string) => CONDITIONS.some((c) => c.toLowerCase() === v.trim().toLowerCase());
-
 /**
- * Prochain créneau libre : au moins `spacingMinutes` après la dernière action prévue (plus une variation de 0 à 5 min),
+ * Prochain créneau libre : au moins `spacingMinutes` après la dernière action prévue,
  * dans la plage horaire autorisée, et dans une heure choisie si `hours` est fourni.
+ * L'espacement sert à organiser le travail (et à respecter les limites de l'API officielle) ;
+ * il n'y a rien à « masquer » : sur un compte classique, rien n'est automatisé.
  */
-export function nextSlot(after: number, busy: number[], s: VintedSettings, hours?: number[], jitter = 0): number {
+export function nextSlot(after: number, busy: number[], s: VintedSettings, hours?: number[]): number {
   const gap = s.spacingMinutes * 60_000;
-  let t = Math.max(after, ...busy.map((b) => b + gap)) + Math.round(jitter * 5 * 60_000);
+  let t = Math.max(after, ...busy.map((b) => b + gap));
   for (let i = 0; i < 24 * 14; i++) {
     const d = new Date(t);
     const h = d.getHours();

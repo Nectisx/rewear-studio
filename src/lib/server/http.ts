@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getConfig } from "./config";
+import { readCookie } from "./cookies";
 import { deviceOf, peerOf } from "./store/access";
 import { storageEnabled } from "./store/db";
 
@@ -33,15 +34,6 @@ export const ACCESS_COOKIE = "rw_access";
 
 export function accessToken(code: string, secret: string) {
   return createHmac("sha256", secret || code).update(`rewear-access:${code}`).digest("hex");
-}
-
-function readCookie(req: Request, name: string) {
-  const header = req.headers.get("cookie") ?? "";
-  for (const part of header.split(";")) {
-    const [k, ...v] = part.trim().split("=");
-    if (k === name) return decodeURIComponent(v.join("="));
-  }
-  return null;
 }
 
 export function hasAccess(req: Request) {

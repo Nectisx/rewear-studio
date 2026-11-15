@@ -11,7 +11,7 @@ import { canvasToBlob } from "./image/canvas";
 import { renderPhoto } from "./image/compose";
 import { slugify } from "./util";
 
-export const EXPORT_MAX_EDGE = 2048;
+const EXPORT_MAX_EDGE = 2048;
 
 export function articleSlug(a: Article) {
   const fallback = [a.fields.type.value, a.fields.marque.status === "confirmed" ? a.fields.marque.value : "", a.fields.couleur.value].filter(Boolean).join(" ");

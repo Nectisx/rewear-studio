@@ -23,7 +23,7 @@ type FalCfg = {
 const ASPECTS = ["21:9", "16:9", "3:2", "4:3", "5:4", "1:1", "4:5", "3:4", "2:3", "9:16"] as const;
 
 /** Rapport d'aspect pris en charge le plus proche (les modèles d'image n'acceptent qu'une liste fixe). */
-export function closestAspect(ratio: number): (typeof ASPECTS)[number] {
+function closestAspect(ratio: number): (typeof ASPECTS)[number] {
   let best: (typeof ASPECTS)[number] = "3:4";
   let bestD = Infinity;
   for (const a of ASPECTS) {
@@ -46,7 +46,7 @@ function encodeToken(t: JobToken) {
   return Buffer.from(JSON.stringify(t)).toString("base64url");
 }
 
-export function decodeToken(token: string, cfg: FalCfg): JobToken {
+function decodeToken(token: string, cfg: FalCfg): JobToken {
   let t: JobToken;
   try {
     t = JSON.parse(Buffer.from(token, "base64url").toString("utf8"));

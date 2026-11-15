@@ -5,6 +5,19 @@
   if (window.__rewearExt) return;
   window.__rewearExt = true;
 
+  // version de l'échange avec REWEAR (voir EXT_API_VERSION dans src/lib/server/ext.ts)
+  const EXT_API = 2;
+  // date à laquelle les repères des champs de Vinted (plus bas, « field ») ont été vérifiés sur vinted.fr
+  const SELECTORS_CHECKED = "13 novembre 2026";
+  const VERSION = (() => {
+    try {
+      return chrome.runtime.getManifest().version;
+    } catch {
+      return "?";
+    }
+  })();
+  const DAY = 24 * 3600_000;
+
   const send = (msg) =>
     new Promise((resolve, reject) => {
       try {
@@ -30,10 +43,28 @@
     for (const c of children.flat(4)) if (c != null && c !== false) n.append(c);
     return n;
   };
+  // copie dans le presse-papiers ; Chrome peut refuser (page en arrière-plan, droit retiré) : on le dit
+  const copy = (text, note) =>
+    navigator.clipboard
+      ? navigator.clipboard.writeText(text).then(
+          () => {
+            note.className = "ok";
+            note.textContent = "Copié ✓";
+          },
+          () => {
+            note.className = "err";
+            note.textContent = "Copie impossible : sélectionnez le texte et faites Ctrl+C.";
+          },
+        )
+      : Promise.resolve().then(() => {
+          note.className = "err";
+          note.textContent = "Copie impossible : sélectionnez le texte et faites Ctrl+C.";
+        });
   const euros = (n) => `${Number(n).toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} €`;
 
   const host = el("div", { id: "rewear-ext-host", style: "position:fixed;right:16px;bottom:16px;z-index:2147483000" });
-  const root = host.attachShadow({ mode: "open" });
+  // Shadow DOM fermé : la page Vinted ne peut pas lire ce que le panneau affiche (références, titres, prix)
+  const root = host.attachShadow({ mode: "closed" });
   root.append(
     el("style", {
       text: `
@@ -57,10 +88,14 @@ button.b:disabled{opacity:.5;cursor:default}
 button.g{background:transparent;border:1px solid #354359;color:#b3bccb}
 input.q,textarea.r{width:100%;border-radius:6px;border:1px solid #354359;background:#121a28;color:#e6ebf2;padding:8px 10px;font-size:13px}
 textarea.r{min-height:92px;resize:vertical;line-height:1.45}
-ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
+ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}ul.k{list-style:none;padding-left:0}
 .tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;background:rgba(26,187,156,.15);color:#1abb9c;margin-left:6px}
 .tag.w{background:rgba(255,193,7,.14);color:#ffe08a}
 .warn{background:rgba(255,193,7,.12);border:1px solid rgba(255,193,7,.35);color:#ffe08a;border-radius:8px;padding:8px 10px;margin-top:8px}
+button.l{background:transparent;border:0;color:#1abb9c;padding:0;font-size:12px;cursor:pointer;text-decoration:underline}
+li.h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.foot{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid #2b384d;background:#141d2b}
+table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.d td{padding:3px 0;border-bottom:1px solid #243044;vertical-align:top}table.d td+td{text-align:right}
 `,
     }),
   );
@@ -110,19 +145,18 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
   window.addEventListener("resize", () => pos && (pos = place(pos.x, pos.y)));
 
   let open = false;
-  let last = null; // dernier formulaire rempli : { id, ref, at }
-  try {
-    last = JSON.parse(sessionStorage.getItem("rewear-last") || "null");
-  } catch {
-    last = null;
-  }
+  // réglages de l'extension (page « Réglages » de l'extension)
+  const prefs = { autoOpen: false, fillMode: "remplir" };
+  // dernier formulaire rempli : { id, ref, at, taskId?, oldUrl? }, gardé 24 h et partagé entre les onglets
+  let last = null;
+  const pendingLast = () => !!last && Date.now() - last.at < DAY;
   const remember = (v) => {
     last = v;
     try {
-      if (v) sessionStorage.setItem("rewear-last", JSON.stringify(v));
-      else sessionStorage.removeItem("rewear-last");
+      if (v) chrome.storage.local.set({ last: v });
+      else chrome.storage.local.remove("last");
     } catch {
-      // stockage de session indisponible : mémoire seulement
+      // extension rechargée : mémoire seulement
     }
   };
 
@@ -130,7 +164,15 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
     const p = location.pathname;
     if (/^\/items\/(new|\d+\/edit)/.test(p)) return "vendre";
     if (/^\/inbox(\/|$)/.test(p)) return "messages";
+    // la page de l'annonce, ouverte par Vinted juste après « Ajouter »
+    if (/^\/items\/\d+/.test(p)) return "annonce";
     return "autre";
+  };
+  // le panneau n'est ajouté qu'aux pages où il sert : Vendre, Messages, et l'annonce à confirmer
+  const wanted = () => {
+    const v = view();
+    // sur l'annonce, le panneau reste le temps d'afficher la confirmation
+    return v === "vendre" || v === "messages" || (v === "annonce" && (pendingLast() || !!state.note));
   };
 
   // --- remplissage des champs de Vinted ----------------------------------------------------------------
@@ -165,48 +207,62 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
   async function dropPhotos(article, report) {
     const input = field.photos();
     if (!input) throw new Error("Zone photos introuvable sur cette page.");
-    const dt = new DataTransfer();
     const keys = article.photos.slice(0, 20);
-    for (let i = 0; i < keys.length; i++) {
-      report(`Photo ${i + 1}/${keys.length}…`);
-      const ph = await send({ type: "photo", key: keys[i] });
-      const bin = atob(ph.base64);
-      const bytes = new Uint8Array(bin.length);
-      for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
-      const ext = ph.type.includes("png") ? "png" : ph.type.includes("webp") ? "webp" : "jpg";
-      dt.items.add(new File([bytes], `${(article.ref || "article").toLowerCase()}-${String(i + 1).padStart(2, "0")}.${ext}`, { type: ph.type }));
+    const files = new Array(keys.length);
+    let got = 0;
+    // 3 photos à la fois, dans l'ordre de l'annonce
+    for (let i = 0; i < keys.length; i += 3) {
+      await Promise.all(
+        keys.slice(i, i + 3).map(async (key, j) => {
+          const ph = await send({ type: "photo", key });
+          const bin = atob(ph.base64);
+          const bytes = new Uint8Array(bin.length);
+          for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+          const ext = ph.type.includes("png") ? "png" : ph.type.includes("webp") ? "webp" : "jpg";
+          files[i + j] = new File([bytes], `${(article.ref || "article").toLowerCase()}-${String(i + j + 1).padStart(2, "0")}.${ext}`, { type: ph.type });
+          got++;
+          report(`Photo ${got}/${keys.length}…`);
+        }),
+      );
     }
+    const dt = new DataTransfer();
+    for (const f of files) dt.items.add(f);
     input.files = dt.files;
     input.dispatchEvent(new Event("change", { bubbles: true }));
     dropped = { id: article.id, count: keys.length };
     return keys.length;
   }
 
+  const priceText = (n) => String(n).replace(".", ",");
+
   async function fill(article, report) {
     const done = [];
     const missing = [];
-    const t = field.title();
-    if (t) (setValue(t, article.title), done.push("titre"));
-    else missing.push("titre");
-    const d = field.description();
-    if (d) (setValue(d, article.description), done.push("description"));
-    else missing.push("description");
-    const p = field.price();
-    if (p) (setValue(p, String(article.price).replace(".", ",")), done.push("prix"));
-    else missing.push("prix");
+    const put = (node, value, label) => {
+      if (!node) return missing.push(label);
+      setValue(node, value);
+      done.push(label);
+    };
+    // mode copier-coller : rien n'est écrit dans les champs, vous collez chaque texte vous-même
+    if (prefs.fillMode !== "copier") {
+      put(field.title(), article.title, "titre");
+      put(field.description(), article.description, "description");
+      put(field.price(), priceText(article.price), "prix");
+    }
     const input = field.photos();
     let photos = 0;
     let photosKept = false;
+    const already = input ? formPhotos(input) : 0;
     if (!article.photos.length) missing.push(article.photosStale ? "photos (modifiées depuis leur préparation : à préparer de nouveau dans REWEAR)" : "photos (à préparer dans REWEAR)");
     else if (!input) missing.push("photos");
-    else if (dropped || formPhotos(input) > 0) photosKept = true; // un second dépôt les ajouterait en double
-    else photos = await dropPhotos(article, report);
-    remember({ id: article.id, ref: article.ref, at: Date.now() });
-    return { done, missing, photos, photosKept };
+    else if (dropped || already > 0) photosKept = true; // un second dépôt les ajouterait en double
+    else if (prefs.fillMode !== "copier") photos = await dropPhotos(article, report);
+    remember({ id: article.id, ref: article.ref, at: Date.now(), taskId: article.taskId || null, oldUrl: article.oldUrl || null });
+    return { done, missing, photos, photosKept, already, copyMode: prefs.fillMode === "copier" };
   }
 
   // --- vue « Vendre » ------------------------------------------------------------------------------------
-  const state = { articles: null, mode: null, waiting: [], online: 0, base: "", error: null, filter: "", filled: null, busy: "", reply: null, note: "" };
+  const state = { articles: null, mode: null, waiting: [], online: 0, republish: [], base: "", error: null, version: "", filter: "", filled: null, busy: "", reply: null, note: "", diag: null };
 
   async function loadArticles() {
     state.error = null;
@@ -217,66 +273,123 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
       state.waiting = Array.isArray(r.waiting) ? r.waiting : [];
       state.online = Number(r.online) || 0;
       state.base = typeof r.base === "string" ? r.base : "";
+      state.republish = Array.isArray(r.republish) ? r.republish : [];
+      // une version d'échange différente : l'une des deux est à mettre à jour, on le dit au lieu de mal lire
+      const v = Number(r.apiVersion) || 1;
+      state.version =
+        v > EXT_API
+          ? "REWEAR a été mis à jour : rechargez l'extension (chrome://extensions › REWEAR pour Vinted › ↻)."
+          : v < EXT_API
+            ? "Cette extension est plus récente que REWEAR : mettez REWEAR à jour sur le PC."
+            : "";
     } catch (e) {
       state.error = e.message;
     }
     render();
   }
 
+  // une ligne « libellé : valeur » avec un bouton Copier ; pour la catégorie, on copie le dernier niveau (à taper dans la recherche de Vinted)
+  function copyRow(label, value, toCopy = value, rw, button = "Copier") {
+    const note = el("span", { class: "muted" });
+    return el(
+      "li",
+      { class: "h", "data-rw": rw || "hint" },
+      el("span", {}, `${label} : ${value} `, note),
+      el("button", { class: "l", text: button, title: `Copier : ${toCopy.slice(0, 80)}`, on: { click: () => copy(toCopy, note) } }),
+    );
+  }
+
+  function filledCard(f) {
+    const h = f.article.hints || {};
+    const cat = String(h.categorie || "");
+    const leaf = cat.split("›").pop().trim();
+    const hints = [
+      ["Marque", h.marque],
+      ["Taille", h.taille],
+      ["État", h.etat],
+      ["Couleur", h.couleur],
+      ["Matière", h.matiere],
+    ].filter(([, v]) => v);
+    const texts = f.copyMode
+      ? el(
+          "div",
+          { "data-rw": "copy-fields" },
+          el("div", { class: "sub", style: "margin-top:6px", text: "À coller vous-même dans Vinted :" }),
+          el(
+            "ul",
+            { class: "k" },
+            copyRow("Titre", f.article.title.length > 40 ? `${f.article.title.slice(0, 40)}…` : f.article.title, f.article.title, "copy-title"),
+            copyRow("Description", `${f.article.description.length} caractères`, f.article.description, "copy-description"),
+            copyRow("Prix", priceText(f.article.price), priceText(f.article.price), "copy-price"),
+          ),
+        )
+      : null;
+    const photoButton = (label) =>
+      el("button", {
+        class: "b g",
+        style: "margin-top:6px",
+        text: label,
+        title: "À utiliser seulement si la zone photos de Vinted est vide",
+        on: {
+          click: async (e) => {
+            e.target.disabled = true;
+            try {
+              const n = await dropPhotos(f.article, () => {});
+              state.filled = { ...f, photos: n, photosKept: false, already: 0 };
+            } catch (err) {
+              state.error = err.message;
+            }
+            render();
+          },
+        },
+      });
+    return el(
+      "div",
+      { class: "card", "data-rw": "filled" },
+      f.done.length ? el("div", { class: "ok", text: `${f.article.ref} : ${f.done.join(", ")} rempli${f.done.length > 1 ? "s" : ""}.` }) : f.copyMode ? el("div", { class: "ok", text: `${f.article.ref} prêt à copier.` }) : null,
+      f.photos ? el("div", { class: "ok", text: `${f.photos} photo${f.photos > 1 ? "s déposées" : " déposée"}.` }) : null,
+      f.photosKept
+        ? el("div", { class: "muted", "data-rw": "photos-kept" }, `Photos déjà dans le formulaire${f.already ? ` (${f.already} trouvée${f.already > 1 ? "s" : ""})` : ""} : non redéposées, pour éviter les doublons. `, photoButton("Déposer quand même"))
+        : f.copyMode && !f.photos && f.article.photos.length
+          ? el("div", { class: "muted", "data-rw": "photos-copy" }, `${f.article.photos.length} photos prêtes. `, photoButton("Déposer les photos"))
+          : null,
+      f.missing.length ? el("div", { class: "err", text: `Non rempli : ${f.missing.join(", ")}. Le bouton « Diagnostic » dit quel repère de Vinted n'est plus trouvé.` }) : null,
+      f.article.issues && f.article.issues.length ? el("div", { class: "warn", "data-rw": "issues", text: `À vérifier avant d'ajouter : ${f.article.issues.join(" ; ")}.` }) : null,
+      texts,
+      el("div", { class: "sub", style: "margin-top:6px", text: "À choisir vous-même dans les listes de Vinted :" }),
+      el(
+        "ul",
+        { class: "k" },
+        cat ? copyRow(`Catégorie${h.categorieConfirmee ? "" : " (proposée)"}`, cat, leaf || cat, "hint-category", leaf && leaf !== cat ? `Copier « ${leaf} »` : "Copier") : el("li", { class: "h", text: "Catégorie : à choisir dans Vinted" }),
+        hints.map(([k, v]) => copyRow(k, v)),
+      ),
+      f.article.taskId
+        ? el("div", { class: "warn", "data-rw": "republish-reminder" }, "Republication : l'ancienne annonce doit être supprimée sur Vinted. ", f.article.oldUrl ? el("a", { href: f.article.oldUrl, target: "_blank", rel: "noopener", text: "Ouvrir l'ancienne annonce" }) : "Retrouvez-la dans « Mon dressing ».")
+        : null,
+      el("div", { class: "warn", text: "Vérifiez l'annonce, puis cliquez vous-même sur « Ajouter »." }),
+    );
+  }
+
   function sellView() {
     if (state.error) return [el("p", { class: "err", text: state.error }), el("button", { class: "b g", text: "Réessayer", on: { click: loadArticles } })];
     if (!state.articles) return [el("p", { class: "muted", text: "Chargement de vos articles…" })];
     const out = [];
-    if (state.filled) {
-      const f = state.filled;
-      const h = f.article.hints;
-      const hints = [
-        ["Catégorie", h.categorie],
-        ["Marque", h.marque],
-        ["Taille", h.taille],
-        ["État", h.etat],
-        ["Couleur", h.couleur],
-        ["Matière", h.matiere],
-      ].filter(([, v]) => v);
-      out.push(
-        el(
-          "div",
-          { class: "card", "data-rw": "filled" },
-          f.done.length ? el("div", { class: "ok", text: `${f.article.ref} : ${f.done.join(", ")} rempli${f.done.length > 1 ? "s" : ""}.` }) : null,
-          f.photos ? el("div", { class: "ok", text: `${f.photos} photo${f.photos > 1 ? "s déposées" : " déposée"}.` }) : null,
-          f.photosKept
-            ? el(
-                "div",
-                { class: "muted", "data-rw": "photos-kept" },
-                "Photos déjà dans le formulaire : non redéposées, pour éviter les doublons. ",
-                el("button", {
-                  class: "b g",
-                  style: "margin-top:6px",
-                  text: "Déposer quand même",
-                  title: "À utiliser seulement si la zone photos de Vinted est vide",
-                  on: {
-                    click: async (e) => {
-                      e.target.disabled = true;
-                      try {
-                        const n = await dropPhotos(f.article, () => {});
-                        state.filled = { ...f, photos: n, photosKept: false };
-                      } catch (err) {
-                        state.error = err.message;
-                      }
-                      render();
-                    },
-                  },
-                }),
-              )
-            : null,
-          f.missing.length ? el("div", { class: "err", text: `Non rempli : ${f.missing.join(", ")}.` }) : null,
-          f.article.issues && f.article.issues.length ? el("div", { class: "warn", "data-rw": "issues", text: `À vérifier avant d'ajouter : ${f.article.issues.join(" ; ")}.` }) : null,
-          el("div", { class: "sub", style: "margin-top:6px", text: "À choisir vous-même dans les listes de Vinted :" }),
-          el("ul", {}, hints.length ? hints.map(([k, v]) => el("li", { text: `${k} : ${v}` })) : el("li", { text: "catégorie, marque, taille, état" })),
-          el("div", { class: "warn", text: "Vérifiez l'annonce, puis cliquez vous-même sur « Ajouter »." }),
-        ),
-      );
-    }
+    if (state.version) out.push(el("div", { class: "warn", "data-rw": "version-warn", text: state.version }));
+    if (state.filled) out.push(filledCard(state.filled));
+    out.push(
+      el(
+        "div",
+        { class: "muted", style: "margin-top:6px", "data-rw": "mode" },
+        prefs.fillMode === "copier" ? "Mode copier-coller : vous collez chaque champ (Ctrl+V). " : "Mode remplissage : l'extension écrit les champs. ",
+        el("button", {
+          class: "l",
+          "data-rw": "mode-toggle",
+          text: prefs.fillMode === "copier" ? "Passer en remplissage" : "Passer en copier-coller",
+          title: "Le copier-coller est plus lent mais chaque saisie vient de vous ; le remplissage écrit les champs par script, ce que Vinted peut techniquement voir.",
+          on: { click: () => savePrefs({ fillMode: prefs.fillMode === "copier" ? "remplir" : "copier" }) },
+        }),
+      ),
+    );
     out.push(
       el("input", {
         class: "q",
@@ -334,36 +447,75 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
                     a.ready ? el("span", { class: "tag", text: "Prêt" }) : el("span", { class: "tag w", title: (a.issues || []).join(" ; "), text: "À compléter" }),
                   ),
                 ),
-                el("button", {
-                  class: dropped && dropped.id === a.id ? "b g" : "b",
-                  text: state.busy === a.id ? "…" : dropped && dropped.id === a.id ? "Remplir à nouveau" : "Remplir",
-                  disabled: !!state.busy,
-                  on: {
-                    click: async () => {
-                      state.busy = a.id;
-                      render();
-                      try {
-                        const r = await fill(a, (t) => {
-                          const b = root.querySelector('[data-rw="progress"]');
-                          if (b) b.textContent = t;
-                        });
-                        state.filled = { article: a, ...r };
-                        // tout est rempli : le panneau se replie pour dégager le formulaire et le bouton « Ajouter »
-                        if (!r.missing.length && !r.photosKept) open = false;
-                      } catch (e) {
-                        state.error = e.message;
-                      }
-                      state.busy = "";
-                      render();
-                    },
-                  },
-                }),
+                fillButton(a),
               ),
             ),
           )
         : [el("p", { class: "muted", style: "margin-top:8px", "data-rw": "empty", text: state.articles.length ? (waitingCards(q).length ? "Aucun article à poster ne correspond." : "Aucun article ne correspond.") : "Aucun article prêt à poster pour l'instant." })]),
       ...waitingCards(q),
+      ...republishCards(q),
     );
+  }
+
+  function fillButton(a) {
+    const again = dropped && dropped.id === a.id;
+    const copyMode = prefs.fillMode === "copier";
+    return el("button", {
+      class: again ? "b g" : "b",
+      text: state.busy === (a.taskId || a.id) ? "…" : copyMode ? "Copier-coller" : again ? "Remplir à nouveau" : "Remplir",
+      disabled: !!state.busy,
+      on: {
+        click: async () => {
+          state.busy = a.taskId || a.id;
+          render();
+          try {
+            const r = await fill(a, (t) => {
+              const b = root.querySelector('[data-rw="progress"]');
+              if (b) b.textContent = t;
+            });
+            state.filled = { article: a, ...r };
+            // tout est rempli : le panneau se replie pour dégager le formulaire et le bouton « Ajouter »
+            if (!r.copyMode && !r.missing.length && !r.photosKept && !a.taskId) open = false;
+          } catch (e) {
+            state.error = e.message;
+          }
+          state.busy = "";
+          render();
+        },
+      },
+    });
+  }
+
+  // Republication assistée : articles dont REWEAR propose de refaire l'annonce (titre retouché, photos dans un autre ordre)
+  function republishCards(q) {
+    const items = state.republish.filter((r) => !q || fold(`${r.ref} ${r.title}`).includes(q));
+    if (!items.length) return [];
+    return [
+      el(
+        "div",
+        { class: "card", "data-rw": "republish" },
+        el("div", { class: "sub", text: `À republier (${items.length}) : supprimez d'abord l'ancienne annonce sur Vinted, puis remplissez la nouvelle.` }),
+        items.map((r) =>
+          el(
+            "div",
+            { class: "row", style: "margin-top:8px", "data-rw": "republish-item" },
+            el(
+              "div",
+              {},
+              el("div", { class: "t", title: r.title }, `${r.ref} · ${r.title}`),
+              el(
+                "div",
+                { class: "muted" },
+                `${euros(r.price)} · `,
+                r.photos.length ? `${r.photos.length} photos dans un nouvel ordre` : r.photosStale ? "photos modifiées : à préparer de nouveau" : "photos à préparer",
+                r.oldUrl ? [" · ", el("a", { href: r.oldUrl, target: "_blank", rel: "noopener", text: "ancienne annonce" })] : null,
+              ),
+            ),
+            fillButton({ ...r, ready: true, issues: [] }),
+          ),
+        ),
+      ),
+    ];
   }
 
   // Articles de l'atelier qui ne sont pas encore proposés, avec ce qui leur manque et un lien vers leur fiche.
@@ -404,28 +556,32 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
     return out;
   }
 
-  // --- « C'est publié » ---------------------------------------------------------------------------------
+  // --- « C'est publié » (proposé 24 h, dans tous les onglets) -------------------------------------------
   function publishedCard() {
-    if (!last || Date.now() - last.at > 45 * 60_000) return null;
+    if (!pendingLast()) return null;
     const msg = el("div", { class: "muted", "data-rw": "pub-msg" });
+    const onItem = view() === "annonce";
+    const re = !!last.taskId;
     return el(
       "div",
       { class: "card", "data-rw": "published" },
-      el("div", { text: `Dernier formulaire rempli : ${last.ref}.` }),
+      el("div", { text: `Dernier formulaire rempli : ${last.ref}${re ? " (republication)" : ""}.` }),
+      onItem ? el("div", { class: "muted", text: "Vous êtes sur une annonce : si c'est celle-ci, son adresse sera notée dans REWEAR." }) : null,
       el(
         "div",
         { class: "row", style: "margin-top:8px" },
         el("button", {
           class: "b",
-          text: "C'est publié : noter « En ligne » dans REWEAR",
+          text: re ? "C'est republié : noter dans REWEAR" : "C'est publié : noter « En ligne » dans REWEAR",
           on: {
             click: async (e) => {
               e.target.disabled = true;
               try {
-                const url = /^\/items\/\d+/.test(location.pathname) && !/\/edit/.test(location.pathname) ? location.href.split("?")[0] : undefined;
-                await send({ type: "published", articleId: last.id, url });
+                const url = onItem ? location.href.split(/[?#]/)[0] : undefined;
+                const was = last;
+                await send({ type: "published", articleId: was.id, url, taskId: was.taskId || undefined });
                 // gardé à l'écran même quand la liste se recharge
-                state.note = `${last.ref} est « En ligne » dans REWEAR.`;
+                state.note = was.taskId ? `${was.ref} republié dans REWEAR. Vérifiez que l'ancienne annonce est bien supprimée sur Vinted.` : `${was.ref} est « En ligne » dans REWEAR.`;
                 remember(null);
                 state.filled = null;
                 render();
@@ -438,24 +594,60 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
             },
           },
         }),
-        el("button", { class: "b g", text: "Oublier", on: { click: () => (remember(null), render()) } }),
+        el("button", { class: "b g", text: "Oublier", on: {
+            click: () => {
+              remember(null);
+              render();
+            },
+          },
+        }),
       ),
       msg,
     );
   }
 
   // --- vue « Messages » ---------------------------------------------------------------------------------
+  // repères de la messagerie de Vinted (vérifiés à la date SELECTORS_CHECKED)
+  const conv = {
+    hero: '[data-testid="hero-message--title"]',
+    message: '[data-testid="conversation-message"]',
+    // vos propres messages : pas d'attribut stable connu, seulement un nom de classe généré
+    mine: '[class*="__current-author"]',
+    container: '[data-testid="inbox-page-container"]',
+  };
+
+  // Numéro de l'annonce dont parle la conversation : le lien « /items/<numéro> » de la page, s'il n'y en a qu'un
+  function conversationItemId() {
+    const scope = document.querySelector(conv.container) || document;
+    const ids = new Set();
+    for (const a of scope.querySelectorAll('a[href*="/items/"]')) {
+      const m = /\/items\/(\d{3,15})(?:[-/?#]|$)/.exec(new URL(a.getAttribute("href"), location.href).pathname);
+      if (m) ids.add(m[1]);
+    }
+    return ids.size === 1 ? [...ids][0] : null;
+  }
+
   function readConversation() {
-    const title = (document.querySelector('[data-testid="hero-message--title"]')?.innerText || "").trim();
-    const msgs = [...document.querySelectorAll('[data-testid="conversation-message"]')].map((m) => ({
+    const title = (document.querySelector(conv.hero)?.innerText || "").trim();
+    const msgs = [...document.querySelectorAll(conv.message)].map((m) => ({
       text: (m.innerText || "").trim(),
-      mine: !!m.closest('[class*="__current-author"]'),
+      mine: !!m.closest(conv.mine),
     }));
     // les derniers messages de l'acheteur, depuis votre dernière réponse
     const tail = [];
     for (let i = msgs.length - 1; i >= 0 && !msgs[i].mine; i--) if (msgs[i].text) tail.unshift(msgs[i].text);
     const lastBuyer = tail.length ? tail.join("\n") : ([...msgs].reverse().find((m) => !m.mine && m.text)?.text ?? "");
-    return { title, text: lastBuyer, answered: msgs.length > 0 && msgs[msgs.length - 1].mine };
+    const mineCount = msgs.filter((m) => m.mine).length;
+    return {
+      title,
+      text: lastBuyer,
+      answered: msgs.length > 0 && msgs[msgs.length - 1].mine,
+      itemId: conversationItemId(),
+      count: msgs.length,
+      mineCount,
+      // plusieurs messages et aucun reconnu comme le vôtre : le repère a peut-être changé, on le dit au lieu de deviner
+      authorUnknown: msgs.length > 1 && mineCount === 0,
+    };
   }
 
   function messagesView() {
@@ -470,16 +662,16 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
         "data-rw": "suggest",
         on: {
           click: async () => {
-            const conv = readConversation();
-            if (!conv.text) {
+            const c = readConversation();
+            if (!c.text) {
               state.reply = { error: "Aucun message d'acheteur dans cette conversation." };
               return render();
             }
             state.busy = "reply";
             render();
             try {
-              const d = await send({ type: "reply", title: conv.title, text: conv.text });
-              state.reply = { ...d, asked: conv.text, answered: conv.answered };
+              const d = await send({ type: "reply", title: c.title, text: c.text, itemId: c.itemId || undefined });
+              state.reply = { ...d, asked: c.text, answered: c.answered, authorUnknown: c.authorUnknown };
             } catch (e) {
               state.reply = { error: e.message };
             }
@@ -491,7 +683,16 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
     );
     if (!r) return out;
     if (r.error) out.push(el("p", { class: "err", text: r.error }));
-    else if (!r.found) out.push(el("div", { class: "warn", text: "Article introuvable dans REWEAR (titre différent) : répondez vous-même." }));
+    else if (!r.found)
+      out.push(
+        el("div", {
+          class: "warn",
+          "data-rw": r.ambiguous ? "reply-ambiguous" : "reply-unknown",
+          text: r.ambiguous
+            ? "Plusieurs articles de REWEAR ont ce titre : impossible de savoir lequel sans le numéro d'annonce. Répondez vous-même (le numéro est noté quand vous cliquez « C'est publié » sur la page de l'annonce)."
+            : "Article introuvable dans REWEAR (titre différent) : répondez vous-même.",
+        }),
+      );
     else if (!r.reply) out.push(el("div", { class: "warn", text: `${r.ref} : la réponse n'est pas dans la fiche (ou la question demande un engagement). À vous de répondre.` }));
     else {
       const ta = el("textarea", { class: "r", "aria-label": "Réponse proposée", "data-rw": "reply" });
@@ -501,7 +702,9 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
         el(
           "div",
           { class: "card" },
-          el("div", { class: "muted", text: `${r.ref} · question : « ${r.asked.slice(0, 120)} »` }),
+          el("div", { class: "muted", "data-rw": "reply-article", text: `${r.ref}${r.title ? ` · ${r.title}` : ""} · retrouvé ${r.matched === "numero" ? "par le numéro de l'annonce" : "par le titre (vérifiez que c'est le bon article)"}` }),
+          el("div", { class: "muted", text: `Question : « ${r.asked.slice(0, 120)} »` }),
+          r.authorUnknown ? el("div", { class: "warn", "data-rw": "author-warn", text: "Vos propres messages ne sont pas reconnus sur cette page : vérifiez que la question citée vient bien de l'acheteur." }) : null,
           r.answered ? el("div", { class: "warn", text: "Vous avez déjà répondu en dernier dans cette conversation." }) : null,
           el("div", { style: "margin-top:8px" }, ta),
           el(
@@ -525,7 +728,7 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
                 },
               },
             }),
-            el("button", { class: "b g", text: "Copier", on: { click: () => navigator.clipboard?.writeText(ta.value).then(() => ((note.className = "ok"), (note.textContent = "Copié."))) } }),
+            el("button", { class: "b g", text: "Copier", on: { click: () => copy(ta.value, note) } }),
           ),
           note,
         ),
@@ -534,18 +737,62 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
     return out;
   }
 
+  // --- diagnostic : quels repères de Vinted sont trouvés sur cette page ---------------------------------
+  async function runDiagnostic() {
+    const v = view();
+    const yes = (b) => (b ? "trouvé" : "NON TROUVÉ");
+    const rows = [];
+    if (v === "vendre") {
+      const input = field.photos();
+      rows.push(["Champ titre", yes(field.title())], ["Champ description", yes(field.description())], ["Champ prix", yes(field.price())], ["Zone photos", yes(input)]);
+      rows.push(["Photos déjà dans le formulaire", input ? String(formPhotos(input)) : "—"]);
+    } else if (v === "messages") {
+      const c = readConversation();
+      rows.push(["Titre de la conversation", yes(document.querySelector(conv.hero))], ["Messages lus", String(c.count)], ["Vos messages reconnus", c.count ? `${c.mineCount} sur ${c.count}` : "—"]);
+      rows.push(["Numéro de l'annonce", c.itemId || "non trouvé (le titre sert de secours)"], ["Zone de saisie", yes(field.composer())]);
+    } else rows.push(["Page", "ni « Vendre » ni une conversation"]);
+    let link = "…";
+    try {
+      const r = await send({ type: "articles" });
+      const api = Number(r.apiVersion) || 1;
+      link = `connecté (échange v${api}${api === EXT_API ? "" : `, extension v${EXT_API} : à mettre à jour`})`;
+    } catch (e) {
+      link = e.message;
+    }
+    rows.push(["REWEAR", link]);
+    state.diag = rows;
+    render();
+  }
+
+  function diagCard() {
+    if (!state.diag) return null;
+    return el(
+      "div",
+      { class: "card", "data-rw": "diag" },
+      el("div", { class: "row" }, el("strong", { text: "Diagnostic de cette page" }), el("button", { class: "l", text: "Fermer", on: { click: () => ((state.diag = null), render()) } })),
+      el("table", { class: "d" }, state.diag.map(([k, val]) => el("tr", {}, el("td", { text: k }), el("td", { class: /NON TROUVÉ/.test(val) ? "err" : "", text: val })))),
+      el("div", { class: "muted", style: "margin-top:6px", text: `Repères vérifiés sur vinted.fr le ${SELECTORS_CHECKED} · extension ${VERSION}. Un champ « NON TROUVÉ » veut dire que Vinted a changé sa page : signalez-le avec une capture.` }),
+    );
+  }
+
   // --- rendu ----------------------------------------------------------------------------------------------
   function render() {
     if (!open) {
       const f = view() === "vendre" ? state.filled : null;
+      const confirm = view() === "annonce" && pendingLast();
       mount.replaceChildren(
         el("button", {
           class: "launch",
           "data-rw": "launch",
-          text: f ? `✓ ${f.article.ref} rempli · rappels` : "R",
-          title: f ? "Rouvrir REWEAR : ce qu'il reste à choisir dans Vinted" : "REWEAR pour Vinted",
+          text: f ? `✓ ${f.article.ref} rempli · rappels` : confirm ? `R · ${last.ref} publié ?` : "R",
+          title: f ? "Rouvrir REWEAR : ce qu'il reste à choisir dans Vinted" : confirm ? "Noter cette annonce comme publiée dans REWEAR" : "REWEAR pour Vinted",
           "aria-label": "Ouvrir le panneau REWEAR",
-          on: { click: () => ((open = true), start()) },
+          on: {
+            click: () => {
+              open = true;
+              start();
+            },
+          },
         }),
       );
       if (pos) pos = place(pos.x, pos.y);
@@ -555,19 +802,37 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
     const body = el("div", { class: "body" });
     if (state.busy && state.busy !== "reply") body.append(el("div", { class: "muted", "data-rw": "progress", text: "Remplissage…" }));
     if (state.note) body.append(el("div", { class: "card ok", "data-rw": "note", text: state.note }));
+    const diag = diagCard();
+    if (diag) body.append(diag);
     const pub = publishedCard();
     if (v === "vendre") body.append(...sellView());
     else if (v === "messages") body.append(...messagesView());
-    else body.append(el("p", { class: "sub", text: "Ouvrez « Vendre » pour remplir une annonce depuis REWEAR, ou une conversation pour préparer une réponse." }));
+    else if (!pub) body.append(el("p", { class: "sub", text: "Ouvrez « Vendre » pour remplir une annonce depuis REWEAR, ou une conversation pour préparer une réponse." }));
     if (pub) body.append(pub);
     const head = el(
       "div",
       { class: "head", title: "Glissez pour déplacer le panneau" },
       el("strong", { text: v === "vendre" ? "REWEAR · remplir l'annonce" : v === "messages" ? "REWEAR · réponse" : "REWEAR" }),
-      el("button", { class: "x", text: "×", "aria-label": "Fermer le panneau (Échap)", on: { click: () => ((open = false), render()) } }),
+      el("button", {
+        class: "x",
+        text: "×",
+        "aria-label": "Fermer le panneau (Échap)",
+        on: {
+          click: () => {
+            open = false;
+            render();
+          },
+        },
+      }),
     );
     draggable(head);
-    mount.replaceChildren(el("div", { class: "panel", role: "dialog", "aria-label": "REWEAR pour Vinted" }, head, body));
+    const foot = el(
+      "div",
+      { class: "foot" },
+      el("button", { class: "l", "data-rw": "diag-button", text: "Diagnostic", title: "Quels champs de Vinted sont trouvés sur cette page", on: { click: () => void runDiagnostic() } }),
+      el("span", { class: "muted", text: `v${VERSION}` }),
+    );
+    mount.replaceChildren(el("div", { class: "panel", role: "dialog", "aria-label": "REWEAR pour Vinted" }, head, body, foot));
     if (pos) pos = place(pos.x, pos.y);
   }
 
@@ -583,24 +848,69 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}
     if (view() === "vendre" && !state.articles) void loadArticles();
   }
 
+  // ajoute ou retire le panneau selon la page ; « Vendre » ouvre le panneau seulement si vous l'avez choisi
+  function sync(fresh) {
+    if (!document.body) return;
+    if (!wanted()) {
+      if (host.isConnected) host.remove();
+      open = false;
+      return;
+    }
+    if (!host.isConnected) {
+      document.body.append(host);
+      fresh = true;
+    }
+    if (fresh) open = prefs.autoOpen && view() === "vendre";
+    start();
+  }
+
+  function savePrefs(change) {
+    Object.assign(prefs, change);
+    try {
+      chrome.storage.local.set({ prefs: { ...prefs } });
+    } catch {
+      // extension rechargée : réglage gardé pour cette page
+    }
+    render();
+  }
+
   // Vinted est une application à page unique : on suit les changements d'adresse
   let path = location.pathname;
-  setInterval(() => {
+  const onNav = () => {
     if (location.pathname === path) return;
     path = location.pathname;
     dropped = null;
     state.reply = null;
     state.note = "";
+    state.diag = null;
     if (view() !== "vendre") state.filled = null;
-    if (open) start();
-  }, 800);
-
-  const attach = () => {
-    if (!document.body) return setTimeout(attach, 200);
-    document.body.append(host);
-    // sur « Vendre », le panneau s'ouvre tout seul
-    open = view() === "vendre";
-    start();
+    sync(true);
   };
-  attach();
+  // l'API Navigation prévient tout de suite ; la vérification régulière reste en secours
+  try {
+    if (window.navigation) window.navigation.addEventListener("navigatesuccess", () => setTimeout(onNav, 0));
+  } catch {
+    // navigateur sans API Navigation
+  }
+  setInterval(onNav, 1000);
+
+  const boot = () => {
+    if (!document.body) return setTimeout(boot, 200);
+    try {
+      chrome.storage.local.get({ prefs: null, last: null }, (c) => {
+        if (c && c.prefs) Object.assign(prefs, { autoOpen: !!c.prefs.autoOpen, fillMode: c.prefs.fillMode === "copier" ? "copier" : "remplir" });
+        if (c && c.last && Number.isFinite(c.last.at) && Date.now() - c.last.at < DAY) last = c.last;
+        sync(true);
+      });
+      chrome.storage.onChanged.addListener((ch, area) => {
+        if (area !== "local") return;
+        if (ch.prefs && ch.prefs.newValue) Object.assign(prefs, ch.prefs.newValue);
+        if (ch.last) last = ch.last.newValue || null;
+        if (ch.prefs || ch.last) sync(false);
+      });
+    } catch {
+      sync(true);
+    }
+  };
+  boot();
 })();

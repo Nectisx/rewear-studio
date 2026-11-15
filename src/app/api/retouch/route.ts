@@ -16,7 +16,7 @@ const MAX_BYTES = 4_300_000;
 export async function POST(req: Request) {
   const cfg = getConfig();
   if (!cfg.retouchProvider) {
-    return apiError("not_configured", "Détourage non configuré : installez le modèle local (npm run model) ou ajoutez PHOTOROOM_API_KEY ou FAL_KEY côté serveur.", 503);
+    return apiError("not_configured", "Détourage indisponible : installez le modèle local gratuit (npm run model), ou ajoutez une clé fal.ai dans Réglages › IA et services.", 503);
   }
   const blocked = guard(req, { bucket: "retouch", perMinute: cfg.limits.retouchPerMinute, maxBytes: MAX_BYTES });
   if (blocked) return blocked;

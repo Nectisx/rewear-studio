@@ -44,8 +44,8 @@ const ROUTES = {
   // « base » : l'adresse de REWEAR, pour les liens « Ouvrir » du panneau
   articles: async () => ({ ...(await json("/api/ext/articles")), base: (await config()).url }),
   photo: (m) => photo(String(m.key || "")),
-  published: (m) => json("/api/ext/published", { articleId: m.articleId, url: m.url }),
-  reply: (m) => json("/api/ext/reply", { title: m.title, text: m.text }),
+  published: (m) => json("/api/ext/published", { articleId: m.articleId, url: m.url, taskId: m.taskId }),
+  reply: (m) => json("/api/ext/reply", { title: m.title, text: m.text, itemId: m.itemId }),
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -53,8 +53,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // seules les pages vinted.fr où l'extension est injectée, et sa propre page de réglages, peuvent demander
   const fromVinted = sender.tab && /^https:\/\/www\.vinted\.fr\//.test(sender.url || "");
   const fromSelf = sender.id === chrome.runtime.id && (sender.url || "").startsWith(chrome.runtime.getURL(""));
-  const fromTest = sender.tab && /^http:\/\/localhost:4030\//.test(sender.url || "") && chrome.runtime.getManifest().name.endsWith("(test)");
-  if (!fn || !(fromVinted || fromSelf || fromTest)) return false;
+  if (!fn || !(fromVinted || fromSelf)) return false;
   fn(msg).then(
     (data) => sendResponse({ ok: true, data }),
     (e) => sendResponse({ ok: false, error: e instanceof Error ? e.message : "Erreur" }),

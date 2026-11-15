@@ -6,6 +6,7 @@ import { LISTING_SCHEMA, LISTING_SYSTEM } from "@/lib/server/prompts";
 import { checkListing, tidyText } from "@/lib/listing/rules";
 import { composeListing } from "@/lib/listing/compose";
 import type { ListingFacts, ListingTexts, WriteResult } from "@/lib/types";
+import { missingKey } from "@/lib/keys-help";
 
 export const maxDuration = 90;
 
@@ -30,7 +31,7 @@ const Body = z.object({
 export async function POST(req: Request) {
   const cfg = getConfig();
   if (!cfg.anthropic) {
-    return apiError("not_configured", "Rédaction IA non configurée : ajoutez ANTHROPIC_API_KEY côté serveur.", 503);
+    return apiError("not_configured", missingKey("claude", "Rédaction IA"), 503);
   }
   const blocked = guard(req, { bucket: "write", perMinute: cfg.limits.writePerMinute, maxBytes: 64_000 });
   if (blocked) return blocked;

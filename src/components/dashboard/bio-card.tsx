@@ -37,7 +37,7 @@ function save(s: Saved) {
   }
 }
 
-const inputCls = "focus-ring h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3.5 text-sm placeholder:text-fg-subtle";
+const inputCls = "focus-ring h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3.5 text-sm placeholder:text-fg-subtle";
 
 export function BioCard() {
   const [open, setOpen] = useState(false);

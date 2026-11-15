@@ -23,7 +23,7 @@ function pick(facts: ListingFacts, key: keyof ListingFacts["confirmed"]) {
   return facts.confirmed[key] ?? facts.visibleUnconfirmed[key] ?? "";
 }
 
-export function composeTitle(facts: ListingFacts): string {
+function composeTitle(facts: ListingFacts): string {
   const type = cap(pick(facts, "type")) || (facts.confirmed.marque || pick(facts, "couleur") ? "Article" : "");
   if (!type) return "";
   const brand = facts.confirmed.marque ?? "";

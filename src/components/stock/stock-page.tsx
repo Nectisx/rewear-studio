@@ -4,11 +4,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { Popover } from "radix-ui";
-import { CalendarClock, ChevronRight, ImageUp, LayoutGrid, List, MapPin, PlusCircle, Search, Trash2, X } from "lucide-react";
+import { CalendarClock, ChevronRight, Download, Euro, ImageUp, LayoutGrid, List, MapPin, PlusCircle, Search, ShieldCheck, Tags, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { articlePhotos, useStudio } from "@/lib/client/store";
 import { prepareVintedPhotos } from "@/lib/client/vinted-pro";
-import { updateStock } from "@/lib/client/stock-actions";
+import { setStage, updateStock } from "@/lib/client/stock-actions";
+import { setAskingPrice } from "@/lib/client/vinted-info";
+import { deleteWithUndo, usePendingDeletes } from "@/lib/client/undo-delete";
+import { updateArticle } from "@/lib/client/store";
+import { floorOf } from "@/lib/vinted/rules";
+import { DEFAULT_SETTINGS } from "@/lib/vinted/types";
+import { roundPrice } from "@/lib/listing/price";
+import { CONDITIONS } from "@/lib/constants";
+import { stockCsv } from "@/lib/csv";
 import { useVinted, vintedAction } from "@/lib/client/vinted";
 import { ageInfo, euros, foldText, LIFECYCLE_ORDER, lifecycleOf, stockOf, type Lifecycle } from "@/lib/stock";
 import { STATUSES, statusFromSlug } from "@/lib/status";
@@ -17,7 +25,6 @@ import type { Article } from "@/lib/types";
 import { Button } from "../ui/button";
 import { LifecycleBadge } from "../ui/badges";
 import { ConfirmDialog } from "../ui/primitives";
-import { deleteArticle } from "@/lib/client/actions";
 import { FinalThumb } from "../final-thumb";
 import { PageBody, PageHeader } from "../shell/app-shell";
 import { ArticleCard, articleTitle, reasonsOf } from "./article-card";
@@ -32,7 +39,9 @@ const SORTS: { value: Sort; label: string }[] = [
 ];
 const VIEW_KEY = "rewear-stock-view";
 /** Ordre de la liste affichée, repris par la fiche article (précédent / suivant). */
-export const NAV_ORDER_KEY = "rewear-nav-order";
+const NAV_ORDER_KEY = "rewear-nav-order";
+/** Articles affichés d'un coup : au-delà, « Voir plus ». La page reste rapide avec un gros stock. */
+const PAGE_SIZE = 60;
 
 function readParams() {
   const p = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
@@ -54,6 +63,8 @@ export function StockPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<Article | null>(null);
   const [deleteMany, setDeleteMany] = useState(false);
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const deleting = usePendingDeletes();
   const loaded = useRef(false);
 
   // filtre, recherche et tri lus dans l'adresse (lien partageable, retour arrière)
@@ -89,10 +100,11 @@ export function StockPage() {
   }, [statut, q, tri]);
 
   const all = useMemo(() => {
-    const list = Object.values(articlesMap);
+    // les articles dont la suppression peut encore être annulée sont déjà masqués
+    const list = Object.values(articlesMap).filter((a) => !deleting.has(a.id));
     const real = list.some((a) => !a.demo);
     return real ? list.filter((a) => !a.demo) : list;
-  }, [articlesMap]);
+  }, [articlesMap, deleting]);
   const counts = useMemo(() => {
     const c: Record<Lifecycle, number> = { brouillon: 0, a_verifier: 0, pret: 0, en_ligne: 0, vendu: 0, expedie: 0 };
     for (const a of all) c[lifecycleOf(a)]++;
@@ -118,6 +130,11 @@ export function StockPage() {
     };
     return list.sort(by[tri]);
   }, [all, statut, q, tri]);
+  // nouveau filtre, nouvelle recherche ou nouveau tri : on repart du premier paquet
+  /* eslint-disable react-hooks/set-state-in-effect -- remise à zéro du nombre de cartes affichées */
+  useEffect(() => setLimit(PAGE_SIZE), [statut, q, tri]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+  const shown = visible.length > limit ? visible.slice(0, limit) : visible;
 
   // ordre gardé pour « article précédent / suivant » dans la fiche
   useEffect(() => {
@@ -176,6 +193,74 @@ export function StockPage() {
     if (skipped) toast.message(`${skipped} article${skipped > 1 ? "s" : ""} ignoré${skipped > 1 ? "s" : ""}`, { description: "Seuls les articles « Prêt » avec un prix peuvent être programmés." });
   }
 
+  function priceAll(mode: "pct" | "eur", value: number) {
+    const s = vinted?.settings ?? DEFAULT_SETTINGS;
+    let changed = 0;
+    let floored = 0;
+    let skipped = 0;
+    for (const a of selected) {
+      const cur = a.pricing?.askingPrice ?? null;
+      if (cur === null) {
+        skipped++;
+        continue;
+      }
+      let next = roundPrice(mode === "pct" ? cur * (1 + value / 100) : cur + value);
+      // jamais sous le plancher (prix d'achat + marge minimale, ou 70 % du prix demandé sans prix d'achat)
+      const floor = floorOf(a, s);
+      if (floor !== null && next < floor) {
+        next = floor < 10 ? Math.ceil(floor * 2) / 2 : Math.ceil(floor);
+        floored++;
+      }
+      next = Math.max(1, next);
+      if (next !== cur) {
+        setAskingPrice(a.id, next);
+        changed++;
+      }
+    }
+    const online = selected.filter((a) => stockOf(a).stage === "en_ligne").length;
+    toast.success(`Prix modifié pour ${changed} article${changed > 1 ? "s" : ""}.`, {
+      description: [floored && `${floored} arrêté${floored > 1 ? "s" : ""} au prix plancher`, skipped && `${skipped} sans prix ignoré${skipped > 1 ? "s" : ""}`, online && "pour les annonces déjà en ligne, changez aussi le prix sur Vinted"]
+        .filter(Boolean)
+        .join(" ; ") || undefined,
+    });
+  }
+
+  function conditionAll(value: string | "proposition") {
+    let done = 0;
+    for (const a of selected) {
+      const f = a.fields.etat;
+      const v = value === "proposition" ? (f.status === "suggested" ? CONDITIONS.find((c) => c.toLowerCase() === f.value.trim().toLowerCase()) : undefined) : value;
+      if (!v || (f.status === "confirmed" && f.value === v)) continue;
+      updateArticle(a.id, (d) => {
+        d.fields.etat = { ...d.fields.etat, value: v, status: "confirmed", source: v === f.value ? d.fields.etat.source : "utilisateur" };
+      });
+      done++;
+    }
+    if (done) toast.success(`État confirmé pour ${done} article${done > 1 ? "s" : ""}.`);
+    else toast.message("Rien à changer", { description: value === "proposition" ? "Aucun état proposé à confirmer dans la sélection." : "L'état était déjà celui-ci." });
+  }
+
+  function stageAll(stage: "en_ligne" | "vendu" | "expedie" | "atelier") {
+    for (const a of selected) setStage(a.id, stage, stage === "vendu" && stockOf(a).salePrice === null ? { salePrice: a.pricing?.askingPrice ?? null } : {});
+    const many = selected.length > 1;
+    const label = { en_ligne: "en ligne", vendu: many ? "vendus (au prix demandé)" : "vendu (au prix demandé)", expedie: many ? "expédiés" : "expédié", atelier: "remis à l'atelier" }[stage];
+    toast.success(`${selected.length} article${many ? "s" : ""} ${label}.`);
+  }
+
+  function exportCsv() {
+    const list = selected.length ? selected : visible;
+    const blob = new Blob([stockCsv(list)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rewear-stock-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast.success(`${list.length} article${list.length > 1 ? "s" : ""} exporté${list.length > 1 ? "s" : ""}.`, { description: "Fichier CSV pour Excel ou LibreOffice (séparateur point-virgule)." });
+  }
+
   function moveAll(location: string) {
     for (const a of selected) updateStock(a.id, { location });
     toast.success(`Emplacement « ${location || "aucun"} » appliqué à ${selected.length} article${selected.length > 1 ? "s" : ""}.`);
@@ -186,9 +271,14 @@ export function StockPage() {
       <PageHeader
         title={PAGES.stock.label}
         actions={
-          <Link href="/ajouter" className="focus-ring inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dk">
-            <PlusCircle className="size-4" aria-hidden /> Ajouter des articles
-          </Link>
+          <>
+            <Button variant="secondary" icon={<Download className="size-4" />} disabledReason={visible.length ? null : "Aucun article à exporter."} onClick={exportCsv} data-testid="stock-export" title="Tableau CSV : référence, prix d'achat, dates, prix de vente, marge. La sélection si vous en avez une, sinon la liste affichée.">
+              Exporter (CSV)
+            </Button>
+            <Link href="/ajouter" className="focus-ring inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dk">
+              <PlusCircle className="size-4" aria-hidden /> Ajouter des articles
+            </Link>
+          </>
         }
       >
         {PAGES.stock.subtitle}
@@ -268,6 +358,9 @@ export function StockPage() {
               </Button>
               <PlanButton disabled={!canPlan} onPlan={(at) => void planAll(at)} />
               <MoveButton onMove={moveAll} />
+              <PriceButton onApply={priceAll} />
+              <ConditionButton onApply={conditionAll} />
+              <StageButton onApply={stageAll} />
               <Button size="sm" variant="danger" icon={<Trash2 className="size-3.5" />} onClick={() => setDeleteMany(true)}>
                 Supprimer
               </Button>
@@ -319,21 +412,31 @@ export function StockPage() {
               className="focus-ring rounded text-primary hover:underline"
               onClick={() => setSel(selected.length === visible.length ? new Set() : new Set(visible.map((a) => a.id)))}
             >
-              {selected.length === visible.length ? "Tout désélectionner" : "Tout sélectionner"}
+              {selected.length === visible.length ? "Tout désélectionner" : `Tout sélectionner (${visible.length})`}
             </button>
           </div>
           {view === "grille" ? (
             <ul id="stock-list" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="stock-grid">
-              {visible.map((a, i) => (
+              {shown.map((a, i) => (
                 <ArticleCard key={a.id} article={a} index={i} selected={sel.has(a.id)} onSelect={(v) => toggle(a.id, v)} />
               ))}
             </ul>
           ) : (
             <ul id="stock-list" className="card divide-y divide-white/[0.05] overflow-hidden" data-testid="stock-list-rows">
-              {visible.map((a) => (
+              {shown.map((a) => (
                 <StockRow key={a.id} article={a} selected={sel.has(a.id)} onSelect={(v) => toggle(a.id, v)} onDelete={() => setToDelete(a)} />
               ))}
             </ul>
+          )}
+          {shown.length < visible.length && (
+            <div className="mt-4 flex flex-col items-center gap-1.5">
+              <Button variant="secondary" onClick={() => setLimit((n) => n + PAGE_SIZE)} data-testid="stock-more">
+                Voir plus ({Math.min(PAGE_SIZE, visible.length - shown.length)} de plus)
+              </Button>
+              <p className="text-[12px] text-fg-subtle">
+                {shown.length} sur {visible.length} affichés
+              </p>
+            </div>
           )}
         </>
       )}
@@ -342,27 +445,30 @@ export function StockPage() {
         open={deleteMany}
         onOpenChange={setDeleteMany}
         title={`Supprimer ${selected.length} article${selected.length > 1 ? "s" : ""} ?`}
-        description={`${selected.map((a) => stockOf(a).ref).join(", ")} : photos (originaux et retouches) et textes seront définitivement effacés${storage?.mode === "pc" ? " du PC" : " de cet appareil"}.`}
-        confirmLabel="Supprimer définitivement"
+        description={`${selected.length > 12 ? `${selected.slice(0, 12).map((a) => stockOf(a).ref).join(", ")} et ${selected.length - 12} autres` : selected.map((a) => stockOf(a).ref).join(", ")} : photos (originaux et retouches) et textes seront effacés${storage?.mode === "pc" ? " du PC" : " de cet appareil"}. Vous aurez 10 secondes pour annuler.`}
+        confirmLabel="Supprimer"
         danger
         onConfirm={() => {
           const list = selected;
           setDeleteMany(false);
           setSel(new Set());
-          void Promise.all(list.map((a) => deleteArticle(a.id))).then(() => toast.success(`${list.length} article${list.length > 1 ? "s" : ""} supprimé${list.length > 1 ? "s" : ""}.`));
+          deleteWithUndo(
+            list.map((a) => a.id),
+            `${list.length} article${list.length > 1 ? "s" : ""} supprimé${list.length > 1 ? "s" : ""}.`,
+          );
         }}
       />
       <ConfirmDialog
         open={!!toDelete}
         onOpenChange={(v) => !v && setToDelete(null)}
         title="Supprimer cet article ?"
-        description={toDelete ? `« ${articleTitle(toDelete)} » et ses ${toDelete.photoIds.length} photo(s) seront définitivement effacés${storage?.mode === "pc" ? " du PC" : " de cet appareil"}.` : ""}
-        confirmLabel="Supprimer définitivement"
+        description={toDelete ? `« ${articleTitle(toDelete)} » et ses ${toDelete.photoIds.length} photo(s) seront effacés${storage?.mode === "pc" ? " du PC" : " de cet appareil"}. Vous aurez 10 secondes pour annuler.` : ""}
+        confirmLabel="Supprimer"
         danger
         onConfirm={() => {
           const a = toDelete;
           setToDelete(null);
-          if (a) void deleteArticle(a.id).then(() => toast.success("Article supprimé."));
+          if (a) deleteWithUndo([a.id], "Article supprimé.");
         }}
       />
     </PageBody>
@@ -501,5 +607,127 @@ function MoveButton({ onMove }: { onMove: (loc: string) => void }) {
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** Petit formulaire dans une bulle, pour les actions groupées. */
+function BulkPopover({ icon, label, testId, children }: { icon: React.ReactNode; label: string; testId: string; children: (close: () => void) => React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <Button size="sm" icon={icon} data-testid={testId}>
+          {label}
+        </Button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content sideOffset={6} className="z-[60] w-72 rounded-lg border border-white/10 bg-ink-850 p-3 shadow-2xl">
+          {children(() => setOpen(false))}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+function PriceButton({ onApply }: { onApply: (mode: "pct" | "eur", value: number) => void }) {
+  const [mode, setMode] = useState<"pct" | "eur">("pct");
+  const [value, setValue] = useState("-10");
+  return (
+    <BulkPopover icon={<Euro className="size-3.5" />} label="Prix" testId="bulk-price">
+      {(close) => (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = Number(value.replace(",", ".").replace(/\s|%|€/g, ""));
+            if (!Number.isFinite(n) || n === 0 || (mode === "pct" && (n <= -90 || n > 300))) return;
+            close();
+            onApply(mode, n);
+          }}
+        >
+          <div className="flex gap-2">
+            <label className="grid flex-1 gap-1.5 text-[13px]">
+              Changer le prix de
+              <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" className="focus-ring h-10 rounded-md border border-white/10 bg-black/30 px-2.5 text-sm tabular-nums" data-testid="bulk-price-value" />
+            </label>
+            <label className="grid gap-1.5 text-[13px]">
+              <span className="sr-only">Unité</span>
+              <span aria-hidden>&nbsp;</span>
+              <select value={mode} onChange={(e) => setMode(e.target.value as "pct" | "eur")} className="focus-ring h-10 rounded-md border border-white/10 bg-ink-850 px-2 text-sm" data-testid="bulk-price-mode">
+                <option value="pct">%</option>
+                <option value="eur">€</option>
+              </select>
+            </label>
+          </div>
+          <p className="mt-2 text-[12px] text-fg-muted">Ex. « -10 % » ou « +2 € ». Jamais sous le prix plancher (prix d&apos;achat + marge minimale). Les prix sont arrondis.</p>
+          <Button type="submit" size="sm" variant="primary" className="mt-3 w-full">
+            Appliquer à la sélection
+          </Button>
+        </form>
+      )}
+    </BulkPopover>
+  );
+}
+
+function ConditionButton({ onApply }: { onApply: (value: string | "proposition") => void }) {
+  const [value, setValue] = useState<string>("proposition");
+  return (
+    <BulkPopover icon={<ShieldCheck className="size-3.5" />} label="État" testId="bulk-condition">
+      {(close) => (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            close();
+            onApply(value);
+          }}
+        >
+          <label className="grid gap-1.5 text-[13px]">
+            État à confirmer
+            <select value={value} onChange={(e) => setValue(e.target.value)} className="focus-ring h-10 rounded-md border border-white/10 bg-ink-850 px-2 text-sm" data-testid="bulk-condition-value">
+              <option value="proposition">Confirmer l&apos;état proposé de chaque article</option>
+              {CONDITIONS.map((c) => (
+                <option key={c} value={c}>
+                  {c} (pour tous)
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="mt-2 text-[12px] text-fg-muted">Vérifiez les articles avant : l&apos;état confirmé apparaît dans l&apos;annonce.</p>
+          <Button type="submit" size="sm" variant="primary" className="mt-3 w-full">
+            Confirmer
+          </Button>
+        </form>
+      )}
+    </BulkPopover>
+  );
+}
+
+function StageButton({ onApply }: { onApply: (stage: "en_ligne" | "vendu" | "expedie" | "atelier") => void }) {
+  const [value, setValue] = useState<"en_ligne" | "vendu" | "expedie" | "atelier">("vendu");
+  return (
+    <BulkPopover icon={<Tags className="size-3.5" />} label="Étape" testId="bulk-stage">
+      {(close) => (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            close();
+            onApply(value);
+          }}
+        >
+          <label className="grid gap-1.5 text-[13px]">
+            Nouvelle étape
+            <select value={value} onChange={(e) => setValue(e.target.value as typeof value)} className="focus-ring h-10 rounded-md border border-white/10 bg-ink-850 px-2 text-sm" data-testid="bulk-stage-value">
+              <option value="en_ligne">En ligne</option>
+              <option value="vendu">Vendu (au prix demandé)</option>
+              <option value="expedie">Expédié</option>
+              <option value="atelier">À l&apos;atelier (retiré de la vente)</option>
+            </select>
+          </label>
+          <p className="mt-2 text-[12px] text-fg-muted">Pour un prix de vente différent, ouvrez la fiche de l&apos;article. Rien n&apos;est changé sur Vinted.</p>
+          <Button type="submit" size="sm" variant="primary" className="mt-3 w-full">
+            Appliquer
+          </Button>
+        </form>
+      )}
+    </BulkPopover>
   );
 }

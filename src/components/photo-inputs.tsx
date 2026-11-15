@@ -10,7 +10,7 @@ export interface PhotoInputsHandle {
 }
 
 /** Fichiers d'un dépôt, dossiers et sous-dossiers compris. */
-export async function filesFromDataTransfer(dt: DataTransfer): Promise<{ files: File[]; folder: boolean }> {
+async function filesFromDataTransfer(dt: DataTransfer): Promise<{ files: File[]; folder: boolean }> {
   const entries = Array.from(dt.items ?? [])
     .map((it) => (it.kind === "file" && "webkitGetAsEntry" in it ? it.webkitGetAsEntry() : null))
     .filter((e): e is FileSystemEntry => !!e);
