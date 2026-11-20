@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const u = new URL(req.url).searchParams.get("u") ?? "";
   if (!VINTED_IMAGE.test(u)) return Response.json({ error: { code: "bad_request", message: "Adresse de photo refusée.", retryable: false } }, { status: 400 });
   try {
-    const res = await fetchWithTimeout(u, { headers: { Accept: "image/webp,image/jpeg,image/png" }, redirect: "error" }, 20_000, "Vinted");
+    const res = await fetchWithTimeout(u, { headers: { Accept: "image/webp,image/jpeg,image/png", Referer: "https://www.vinted.fr/" }, redirect: "error" }, 20_000, "Vinted");
     if (!res.ok) return Response.json({ error: { code: "upstream", message: `Vinted répond ${res.status} pour cette photo.`, retryable: res.status >= 500 } }, { status: 502 });
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.length > MAX_BYTES) return Response.json({ error: { code: "too_large", message: "Photo trop lourde.", retryable: false } }, { status: 413 });
