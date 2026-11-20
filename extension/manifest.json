@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "REWEAR pour Vinted",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Remplit le formulaire de vente Vinted et propose des réponses depuis REWEAR STUDIO. Vous cliquez vous-même sur Ajouter et Envoyer.",
   "minimum_chrome_version": "110",
   "icons": {

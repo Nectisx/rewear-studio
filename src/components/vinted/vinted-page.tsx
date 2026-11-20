@@ -1405,8 +1405,19 @@ function ConversationCard({ conv, state, articles }: { conv: Conversation; state
   return (
     <div className="card p-4" data-testid="conversation">
       <p className="text-sm font-medium">
-        {conv.buyer} <span className="font-normal text-fg-subtle">· {conv.articleIds.map((id) => refName(articles, id)).join(" + ")}</span>
+        {conv.buyer}{" "}
+        <span className="font-normal text-fg-subtle">
+          · {conv.articleIds.length ? conv.articleIds.map((id) => refName(articles, id)).join(" + ") : conv.vinted?.itemTitle || "annonce inconnue de REWEAR"}
+        </span>
+        {conv.vinted && (
+          <a href={conv.vinted.url} target="_blank" rel="noopener noreferrer" className="ml-2 text-[12px] font-normal text-primary underline-offset-2 hover:underline" data-testid="conversation-vinted-link">
+            Ouvrir sur Vinted
+          </a>
+        )}
       </p>
+      {conv.vinted && (
+        <p className="mt-0.5 text-[11px] text-fg-subtle">Relevée sur vinted.fr par l&apos;extension · {when(conv.vinted.syncedAt, state.now)} · rouvrez la conversation sur Vinted pour la mettre à jour</p>
+      )}
       <ol className="mt-3 grid gap-1.5">
         {conv.messages
           .filter((m) => m.status !== "a_valider")

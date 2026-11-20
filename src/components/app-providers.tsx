@@ -9,6 +9,7 @@ import { initPrefs } from "@/lib/client/prefs";
 import { useStudio } from "@/lib/client/store";
 import { useVintedPolling } from "@/lib/client/vinted";
 import { ExtPhotosSync } from "./ext-photos-sync";
+import { VintedImportSync } from "./vinted-import";
 
 /** Pages légères du téléphone : elles n'ont pas besoin de charger tout le stock. */
 const LIGHT = ["/envoi", "/connexion"];
@@ -25,6 +26,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <Tooltip.Provider delayDuration={250}>
       <VintedSync />
       <ExtPhotosSync />
+      <VintedImportSync />
       {children}
       <Toaster
         theme="dark"

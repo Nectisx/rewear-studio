@@ -147,7 +147,8 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
 
   let open = false;
   // réglages de l'extension (page « Réglages » de l'extension)
-  const prefs = { autoOpen: false, fillMode: "remplir" };
+  // sync : relever votre dressing, vos annonces et vos conversations quand vous les ouvrez (lecture seule)
+  const prefs = { autoOpen: false, fillMode: "remplir", sync: true };
   // dernier formulaire rempli : { id, ref, at, taskId?, oldUrl? }, gardé 24 h et partagé entre les onglets
   let last = null;
   const pendingLast = () => !!last && Date.now() - last.at < DAY;
@@ -165,6 +166,8 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     const p = location.pathname;
     if (/^\/items\/(new|\d+\/edit)/.test(p)) return "vendre";
     if (/^\/inbox(\/|$)/.test(p)) return "messages";
+    // un dressing (le vôtre se reconnaît ensuite à ses boutons de vendeur, voir ownCloset)
+    if (/^\/member\/\d+/.test(p)) return "dressing";
     // la page de l'annonce, ouverte par Vinted juste après « Ajouter »
     if (/^\/items\/\d+/.test(p)) return "annonce";
     return "autre";
@@ -173,7 +176,12 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   const wanted = () => {
     const v = view();
     // sur l'annonce, le panneau reste le temps d'afficher la confirmation
-    return v === "vendre" || v === "messages" || (v === "annonce" && (pendingLast() || !!state.note));
+    return (
+      v === "vendre" ||
+      v === "messages" ||
+      (v === "dressing" && prefs.sync && ownCloset()) ||
+      (v === "annonce" && (pendingLast() || !!state.note || (prefs.sync && ownItem())))
+    );
   };
 
   // --- remplissage des champs de Vinted ----------------------------------------------------------------
@@ -438,7 +446,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   }
 
   // --- vue « Vendre » ------------------------------------------------------------------------------------
-  const state = { articles: null, mode: null, waiting: [], online: 0, republish: [], base: "", error: null, version: "", filter: "", filled: null, busy: "", reply: null, note: "", diag: null };
+  const state = { articles: null, mode: null, waiting: [], online: 0, republish: [], base: "", error: null, version: "", filter: "", filled: null, busy: "", reply: null, note: "", diag: null, sync: null };
 
   async function loadArticles() {
     state.error = null;
@@ -943,6 +951,224 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     return out;
   }
 
+  // --- relevé de vos pages vinted.fr pour REWEAR (dressing, vos annonces, conversations) ----------------
+  // Lecture seule de ce que la page affiche déjà : aucune requête vers Vinted, aucun clic, rien n'est envoyé ailleurs
+  // que REWEAR sur ce PC. Repères vérifiés à la date SELECTORS_CHECKED.
+  const euro = (t) => {
+    const v = parseFloat(String(t || "").replace(/[^\d,.]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", "."));
+    return Number.isFinite(v) ? v : null;
+  };
+  const count = (t) => {
+    const m = /(\d[\d\s ]*)/.exec(String(t || ""));
+    return m ? Number(m[1].replace(/\D/g, "")) : null;
+  };
+  // votre propre dressing : boutons « Actifs / Vendus » réservés au vendeur, ou lien « Modifier mon profil »
+  const ownCloset = () => /^\/member\/\d+/.test(location.pathname) && !!(document.querySelector('[data-testid="closet-seller-filters"], [data-testid="closet-seller-filters-sold"]') || document.querySelector('main a[href="/settings/profile"]'));
+  // votre propre annonce : boutons « Modifier l'annonce » ou « Indiquer comme vendu »
+  const ownItem = () => /^\/items\/\d+/.test(location.pathname) && !!document.querySelector('[data-testid="item-edit-button"], [data-testid="mark-as-sold-button"]');
+
+  /** « Jean Noir, marque: Galeries Lafayette, état: Très bon état, taille: W30 | FR 40, 6,00 € » */
+  function parseCardAlt(alt) {
+    const out = { title: "", brand: "", etat: "", size: "" };
+    let rest = String(alt || "").replace(/,\s*[\d\s .,]+\s*€\s*$/, "");
+    const parts = rest.split(/,\s*(marque|état|taille)\s*:\s*/i);
+    out.title = (parts[0] || "").trim();
+    for (let i = 1; i + 1 < parts.length; i += 2) {
+      const k = parts[i].toLowerCase();
+      const v = parts[i + 1].trim();
+      if (k === "marque") out.brand = v;
+      else if (k === "état") out.etat = v;
+      else if (k === "taille") out.size = v;
+    }
+    return out;
+  }
+
+  function readCloset() {
+    const items = [];
+    for (const img of document.querySelectorAll('[data-testid^="product-item-id-"][data-testid$="--image"]')) {
+      const m = /product-item-id-(\d{3,15})--image$/.exec(img.getAttribute("data-testid") || "");
+      if (!m) continue;
+      const id = m[1];
+      const q = (s) => document.querySelector(`[data-testid="product-item-id-${id}${s}"]`);
+      const pic = q("--image--img");
+      const alt = parseCardAlt(pic ? pic.getAttribute("alt") : "");
+      if (!alt.title) continue;
+      const st = ((q("--status-text") || {}).innerText || "").toLowerCase();
+      const src = pic ? pic.currentSrc || pic.getAttribute("src") || "" : "";
+      items.push({
+        itemId: id,
+        url: `https://www.vinted.fr/items/${id}`,
+        title: alt.title,
+        brand: alt.brand,
+        etat: alt.etat,
+        size: alt.size,
+        price: euro((q("--price-text") || {}).innerText),
+        // sur votre dressing, la carte affiche vues et favoris à la place de la marque
+        views: count((q("--description-title") || {}).innerText),
+        favorites: count((q("--description-subtitle") || {}).innerText),
+        thumb: /^https:\/\/images\d*\.vinted\.net\//.test(src) ? src : null,
+        status: /vendu/.test(st) ? "vendue" : /réserv/.test(st) ? "reservee" : /masqu/.test(st) ? "masquee" : "en_ligne",
+      });
+    }
+    return items;
+  }
+
+  function readItem() {
+    const m = /^\/items\/(\d{3,15})/.exec(location.pathname);
+    if (!m) return null;
+    let ld = null;
+    for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+      try {
+        const j = JSON.parse(s.textContent || "");
+        if (j && j["@type"] === "Product") ld = j;
+      } catch {
+        // bloc illisible : ignoré
+      }
+    }
+    const attr = (k) => {
+      const e = document.querySelector(`[data-testid="item-attributes-${k}"]`);
+      const lines = e ? (e.innerText || "").split("\n").map((x) => x.trim()).filter(Boolean) : [];
+      return lines.length > 1 ? lines[1] : "";
+    };
+    const brand = (ld && ld.brand && ld.brand.name) || "";
+    // fil d'Ariane : Enfants › Vêtements pour garçons › … › Jeans (la dernière marche « Marque + catégorie » est retirée)
+    // chaque marche est un lien data-testid="breadcrumb" (relevé du 20 novembre 2026)
+    let crumbs = [...new Set([...document.querySelectorAll('[data-testid="breadcrumb"]')].map((a) => (a.innerText || "").trim()).filter(Boolean))];
+    if (brand && crumbs.length > 1 && crumbs[crumbs.length - 1].toLowerCase().startsWith(brand.toLowerCase())) crumbs.pop();
+    const photos = [...document.querySelectorAll('[data-testid^="item-photo-"][data-testid$="--img"]')]
+      .map((i) => i.currentSrc || i.getAttribute("src") || "")
+      .filter((u) => /^https:\/\/images\d*\.vinted\.net\//.test(u));
+    const title = (ld && ld.name) || ((document.querySelector("h1") || {}).innerText || "").trim();
+    if (!title) return null;
+    const offer = (ld && ld.offers) || {};
+    return {
+      itemId: m[1],
+      url: location.href.split(/[?#]/)[0],
+      title,
+      description: (ld && ld.description) || "",
+      price: typeof offer.price === "number" ? offer.price : euro((document.querySelector('[data-testid="item-price"]') || {}).innerText),
+      brand,
+      size: attr("size"),
+      etat: attr("status"),
+      couleur: attr("color") || (ld && ld.color) || "",
+      matiere: attr("material"),
+      category: crumbs,
+      photos: [...new Set(photos)],
+      status: /soldout|outofstock/i.test(String(offer.availability || "")) ? "vendue" : undefined,
+    };
+  }
+
+  function readThread() {
+    const m = /^\/inbox\/([0-9a-zA-Z-]{6,64})/.exec(location.pathname);
+    if (!m) return null;
+    const c = readConversation();
+    const header = (document.querySelector('[data-testid="conversation-header"]') || {}).innerText || "";
+    const messages = [...document.querySelectorAll(conv.message)].map((n) => ({ text: (n.innerText || "").trim(), mine: !!n.closest(conv.mine) })).filter((x) => x.text);
+    return { threadId: m[1], buyer: header.split("\n")[0].trim(), itemId: c.itemId, itemTitle: c.title, messages };
+  }
+
+  const synced = { closet: new Map(), item: "", thread: "" };
+  let syncTimer = null;
+  let syncBusy = false;
+  let syncBlocked = "";
+  const sig = (o) => JSON.stringify(o);
+  function setSync(text, isError) {
+    state.sync = { text, error: !!isError, at: Date.now() };
+    render();
+  }
+
+  async function runSync() {
+    if (!prefs.sync || syncBusy || syncBlocked) return;
+    const v = view();
+    if (!host.isConnected && wanted()) sync(true);
+    syncBusy = true;
+    try {
+      if (v === "dressing" && ownCloset()) {
+        const fresh = readCloset().filter((i) => synced.closet.get(i.itemId) !== sig(i));
+        if (fresh.length) {
+          const r = await send({ type: "sync", body: { kind: "closet", items: fresh } });
+          for (const i of fresh) synced.closet.set(i.itemId, sig(i));
+          setSync(`Dressing : ${synced.closet.size} annonce${synced.closet.size > 1 ? "s" : ""} relevée${synced.closet.size > 1 ? "s" : ""} pour REWEAR${r.nouvelles ? ` (${r.nouvelles} nouvelle${r.nouvelles > 1 ? "s" : ""})` : ""}. Faites défiler pour la suite ; ouvrez une annonce pour sa description et toutes ses photos.`);
+        }
+      } else if (v === "annonce" && ownItem()) {
+        const it = readItem();
+        if (it && synced.item !== sig(it)) {
+          await send({ type: "sync", body: { kind: "item", item: it } });
+          synced.item = sig(it);
+          setSync(`Annonce relevée pour REWEAR : description et ${it.photos.length} photo${it.photos.length > 1 ? "s" : ""}.`);
+        }
+      } else if (v === "messages") {
+        const t = readThread();
+        if (t && t.messages.length && synced.thread !== sig(t)) {
+          const r = await send({ type: "sync", body: { kind: "conversation", conversation: t } });
+          synced.thread = sig(t);
+          setSync(`Conversation avec ${t.buyer || "ce membre"} relevée (${t.messages.length} message${t.messages.length > 1 ? "s" : ""})${r.linked ? "" : " ; son annonce n'est pas encore dans REWEAR : ouvrez votre dressing"}.`);
+        }
+      }
+    } catch (e) {
+      // REWEAR arrêté, jeton manquant, compte pas en mode assisté : on le dit une fois, sans réessayer en boucle
+      syncBlocked = e.message;
+      setSync(`Relevé pour REWEAR en pause : ${e.message}`, true);
+    } finally {
+      syncBusy = false;
+    }
+  }
+  const scheduleSync = () => {
+    if (!prefs.sync) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => void runSync(), 1200);
+  };
+  // la page se remplit au fil du défilement (dressing) et des nouveaux messages : relevé regroupé, 1,2 s après le calme
+  new MutationObserver(() => {
+    const v = view();
+    if (v === "dressing" || v === "annonce" || v === "messages") scheduleSync();
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  function syncCard() {
+    const v = view();
+    const relevant = v === "dressing" || v === "messages" || (v === "annonce" && ownItem());
+    if (!relevant) return null;
+    const s = state.sync;
+    return el(
+      "div",
+      { class: "card", "data-rw": "sync" },
+      s ? el("div", { class: s.error ? "err" : "ok", text: s.text }) : el("div", { class: "muted", text: prefs.sync ? "Relevé pour REWEAR : en attente de la page…" : "Relevé pour REWEAR désactivé." }),
+      el(
+        "div",
+        { class: "muted", style: "margin-top:6px" },
+        "Lecture seule de ce que vous affichez, rien n'est envoyé à Vinted. ",
+        el("button", {
+          class: "l",
+          "data-rw": "sync-toggle",
+          text: prefs.sync ? "Désactiver le relevé" : "Activer le relevé",
+          on: {
+            click: () => {
+              syncBlocked = "";
+              savePrefs({ sync: !prefs.sync });
+              scheduleSync();
+            },
+          },
+        }),
+        syncBlocked
+          ? [
+              " · ",
+              el("button", {
+                class: "l",
+                text: "Réessayer",
+                on: {
+                  click: () => {
+                    syncBlocked = "";
+                    state.sync = null;
+                    void runSync();
+                  },
+                },
+              }),
+            ]
+          : null,
+      ),
+    );
+  }
+
   // --- diagnostic : quels repères de Vinted sont trouvés sur cette page ---------------------------------
   async function runDiagnostic() {
     const v = view();
@@ -960,7 +1186,12 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       const c = readConversation();
       rows.push(["Titre de la conversation", yes(document.querySelector(conv.hero))], ["Messages lus", String(c.count)], ["Vos messages reconnus", c.count ? `${c.mineCount} sur ${c.count}` : "—"]);
       rows.push(["Numéro de l'annonce", c.itemId || "non trouvé (le titre sert de secours)"], ["Zone de saisie", yes(field.composer())]);
-    } else rows.push(["Page", "ni « Vendre » ni une conversation"]);
+    } else if (v === "dressing") {
+      rows.push(["Votre dressing", ownCloset() ? "oui" : "non (dressing d'un autre membre : rien n'est relevé)"], ["Annonces lues", String(readCloset().length)]);
+    } else if (v === "annonce") {
+      const it = ownItem() ? readItem() : null;
+      rows.push(["Votre annonce", ownItem() ? "oui" : "non (rien n'est relevé)"], ["Description", it && it.description ? "trouvée" : "—"], ["Photos", it ? String(it.photos.length) : "—"], ["Catégorie", it && it.category.length ? it.category.join(" › ") : "—"]);
+    } else rows.push(["Page", "ni « Vendre », ni une conversation, ni votre dressing"]);
     let link = "…";
     try {
       const r = await send({ type: "articles" });
@@ -994,8 +1225,8 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         el("button", {
           class: "launch",
           "data-rw": "launch",
-          text: f ? `✓ ${f.article.ref} rempli · rappels` : confirm ? `R · ${last.ref} publié ?` : "R",
-          title: f ? "Rouvrir REWEAR : ce qu'il reste à choisir dans Vinted" : confirm ? "Noter cette annonce comme publiée dans REWEAR" : "REWEAR pour Vinted",
+          text: f ? `✓ ${f.article.ref} rempli · rappels` : confirm ? `R · ${last.ref} publié ?` : state.sync && !state.sync.error ? "R ✓" : "R",
+          title: f ? "Rouvrir REWEAR : ce qu'il reste à choisir dans Vinted" : confirm ? "Noter cette annonce comme publiée dans REWEAR" : state.sync ? state.sync.text : "REWEAR pour Vinted",
           "aria-label": "Ouvrir le panneau REWEAR",
           on: {
             click: () => {
@@ -1015,14 +1246,16 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     const diag = diagCard();
     if (diag) body.append(diag);
     const pub = publishedCard();
+    const sc = syncCard();
+    if (sc) body.append(sc);
     if (v === "vendre") body.append(...sellView());
     else if (v === "messages") body.append(...messagesView());
-    else if (!pub) body.append(el("p", { class: "sub", text: "Ouvrez « Vendre » pour remplir une annonce depuis REWEAR, ou une conversation pour préparer une réponse." }));
+    else if (!pub && !sc) body.append(el("p", { class: "sub", text: "Ouvrez « Vendre » pour remplir une annonce depuis REWEAR, ou une conversation pour préparer une réponse." }));
     if (pub) body.append(pub);
     const head = el(
       "div",
       { class: "head", title: "Glissez pour déplacer le panneau" },
-      el("strong", { text: v === "vendre" ? "REWEAR · remplir l'annonce" : v === "messages" ? "REWEAR · réponse" : "REWEAR" }),
+      el("strong", { text: v === "vendre" ? "REWEAR · remplir l'annonce" : v === "messages" ? "REWEAR · réponse" : v === "dressing" ? "REWEAR · votre dressing" : "REWEAR" }),
       el("button", {
         class: "x",
         text: "×",
@@ -1093,8 +1326,13 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     state.reply = null;
     state.note = "";
     state.diag = null;
+    state.sync = null;
+    synced.item = "";
+    synced.thread = "";
+    syncBlocked = "";
     if (view() !== "vendre") state.filled = null;
     sync(true);
+    scheduleSync();
   };
   // l'API Navigation prévient tout de suite ; la vérification régulière reste en secours
   try {
@@ -1108,9 +1346,10 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     if (!document.body) return setTimeout(boot, 200);
     try {
       chrome.storage.local.get({ prefs: null, last: null }, (c) => {
-        if (c && c.prefs) Object.assign(prefs, { autoOpen: !!c.prefs.autoOpen, fillMode: c.prefs.fillMode === "copier" ? "copier" : "remplir" });
+        if (c && c.prefs) Object.assign(prefs, { autoOpen: !!c.prefs.autoOpen, fillMode: c.prefs.fillMode === "copier" ? "copier" : "remplir", sync: c.prefs.sync !== false });
         if (c && c.last && Number.isFinite(c.last.at) && Date.now() - c.last.at < DAY) last = c.last;
         sync(true);
+        scheduleSync();
       });
       chrome.storage.onChanged.addListener((ch, area) => {
         if (area !== "local") return;

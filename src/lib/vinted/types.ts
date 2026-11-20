@@ -135,6 +135,39 @@ export interface Conversation {
   createdAt: number;
   updatedAt: number;
   messages: Message[];
+  /** Conversation relevée sur vinted.fr par l'extension (mode assisté) : fil, annonce et adresse. */
+  vinted?: { threadId: string; itemId: string | null; itemTitle: string; url: string; syncedAt: number };
+}
+
+/**
+ * Annonce relevée sur vinted.fr par l'extension (votre dressing, ou la page de l'annonce ouverte).
+ * Elle devient un article REWEAR (importé par l'app ouverte sur le PC), relié à son annonce en ligne.
+ */
+export interface VintedImport {
+  itemId: string;
+  url: string;
+  title: string;
+  description: string | null;
+  price: number;
+  brand: string;
+  size: string;
+  etat: string;
+  couleur: string;
+  matiere: string;
+  /** Chemin de catégorie (fil d'Ariane de l'annonce), sans la dernière marche « marque ». */
+  category: string[];
+  /** Photos en grand (page de l'annonce) ; sinon la miniature du dressing. */
+  photos: string[];
+  thumb: string | null;
+  views: number | null;
+  favorites: number | null;
+  status: "en_ligne" | "vendue" | "reservee" | "masquee";
+  seenAt: number;
+  /** Page de l'annonce lue (description et toutes les photos). */
+  detailedAt: number | null;
+  articleId: string | null;
+  /** Niveau importé dans l'article : miniature du dressing, ou annonce complète. */
+  importedLevel: "miniature" | "complet" | null;
 }
 
 export interface OfferDecision {

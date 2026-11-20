@@ -590,7 +590,9 @@ export function resetSimulation(now = clock()) {
   }
   db.exec(`
     DELETE FROM v_listings WHERE json NOT LIKE '%"manual":true%' AND json NOT LIKE '%"remote":{%';
-    DELETE FROM v_messages; DELETE FROM v_conversations; DELETE FROM v_offers; DELETE FROM v_sim;
+    DELETE FROM v_messages WHERE substr(conversation_id, 1, 3) <> 'vt_';
+    DELETE FROM v_conversations WHERE substr(id, 1, 3) <> 'vt_';
+    DELETE FROM v_offers; DELETE FROM v_sim;
     DELETE FROM v_orders WHERE json LIKE '%"labelCode":"SIM-%';
     DELETE FROM v_planning; DELETE FROM v_notifications;
   `);

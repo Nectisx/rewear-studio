@@ -12,6 +12,7 @@ import {
   type Order,
   type PlanItem,
   type Task,
+  type VintedImport,
   type VintedSettings,
 } from "@/lib/vinted/types";
 
@@ -34,6 +35,7 @@ export function vdb() {
       CREATE TABLE IF NOT EXISTS v_journal (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, article_id TEXT, detail TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS v_notifications (id TEXT PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS v_sim (id TEXT PRIMARY KEY, due_hour INTEGER NOT NULL, json TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS v_imports (item_id TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at INTEGER NOT NULL);
     `);
     (globalThis as { __rewearVdb?: unknown }).__rewearVdb = db;
   }
@@ -109,6 +111,16 @@ export const listings = {
       .run(l.id, l.articleId, JSON.stringify(l)),
   simHour: (id: string) => Number((vdb().prepare("SELECT sim_hour FROM v_listings WHERE id = ?").get(id) as { sim_hour: number } | undefined)?.sim_hour ?? 0),
   setSimHour: (id: string, h: number) => vdb().prepare("UPDATE v_listings SET sim_hour = ? WHERE id = ?").run(h, id),
+};
+
+/** Annonces relevées sur vinted.fr (dressing, page d'annonce), en attente d'import ou déjà reliées à un article. */
+export const imports = {
+  all: () => rows<VintedImport>("SELECT json FROM v_imports ORDER BY updated_at DESC"),
+  get: (itemId: string) => rows<VintedImport>("SELECT json FROM v_imports WHERE item_id = ?", itemId)[0] ?? null,
+  put: (r: VintedImport, now: number) =>
+    vdb()
+      .prepare("INSERT INTO v_imports (item_id, json, updated_at) VALUES (?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at")
+      .run(r.itemId, JSON.stringify(r), now),
 };
 
 export const conversations = {

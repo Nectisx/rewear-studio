@@ -162,6 +162,9 @@ export interface Article {
     categoryConfirmed: boolean;
     /** API Vinted Pro Integrations : catégorie, taille, colis, état et photos prêtes. */
     pro?: import("./vinted/types").VintedProMapping;
+    /** Annonce importée de vinted.fr (relevé de l'extension) : numéro et adresse. */
+    itemId?: string;
+    url?: string;
   };
   /** Prix : prix comparables collés par l'utilisateur et prix demandé. */
   pricing?: { comparablesText: string; askingPrice: number | null };

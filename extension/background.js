@@ -1,5 +1,6 @@
 // REWEAR pour Vinted : relais entre l'onglet vinted.fr et REWEAR STUDIO, qui tourne sur ce PC.
-// Le jeton reste ici (jamais donné à la page Vinted). Aucune requête n'est faite vers Vinted par l'extension.
+// Le jeton reste ici (jamais donné à la page Vinted). Aucune requête n'est faite vers Vinted par l'extension :
+// le relevé (« sync ») transmet seulement ce que vos pages vinted.fr affichaient déjà.
 const DEFAULT_URL = "http://localhost:3000";
 
 async function config() {
@@ -46,6 +47,7 @@ const ROUTES = {
   photo: (m) => photo(String(m.key || "")),
   published: (m) => json("/api/ext/published", { articleId: m.articleId, url: m.url, taskId: m.taskId }),
   reply: (m) => json("/api/ext/reply", { title: m.title, text: m.text, itemId: m.itemId }),
+  sync: (m) => json("/api/ext/sync", m.body && typeof m.body === "object" ? m.body : {}),
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
