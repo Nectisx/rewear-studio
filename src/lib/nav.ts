@@ -12,6 +12,7 @@ export type NavKey =
   | "studio"
   | "vinted-accueil"
   | "vinted-poster"
+  | "vinted-republier"
   | "vinted-messages"
   | "vinted-offres"
   | "vinted-notifications"
@@ -49,6 +50,7 @@ export const PAGES: Record<NavKey, PageInfo> = {
   studio: { label: "Article", href: "/stock", section: "preparer", navAs: "stock" },
   "vinted-accueil": { label: "Tâches Vinted", href: "/vinted", section: "vendre", navAs: "dashboard", subtitle: "Ce que l'app vous a préparé, à faire vous-même sur vinted.fr." },
   "vinted-poster": { label: "Publier", href: "/vinted/poster", section: "vendre", subtitle: "Vos articles prêts, programmés et en ligne." },
+  "vinted-republier": { label: "Republier", href: "/vinted/republier", section: "vendre", subtitle: "Cochez, choisissez, lancez : l'extension fait le reste dans votre onglet Vinted." },
   "vinted-messages": { label: "Messages et offres", href: "/vinted/messages", section: "vendre", subtitle: "Réponses proposées à partir de vos fiches." },
   "vinted-offres": { label: "Messages et offres", href: "/vinted/offres", section: "vendre", navAs: "vinted-messages", subtitle: "Offres reçues, avec un conseil selon votre prix plancher." },
   "vinted-notifications": { label: "Notifications", href: "/vinted/notifications", section: "vendre", navAs: "dashboard" },

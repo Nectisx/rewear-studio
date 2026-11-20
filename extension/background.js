@@ -48,6 +48,8 @@ const ROUTES = {
   published: (m) => json("/api/ext/published", { articleId: m.articleId, url: m.url, taskId: m.taskId }),
   reply: (m) => json("/api/ext/reply", { title: m.title, text: m.text, itemId: m.itemId }),
   sync: (m) => json("/api/ext/sync", m.body && typeof m.body === "object" ? m.body : {}),
+  run: () => json("/api/ext/run"),
+  runStep: (m) => json("/api/ext/run", m.body && typeof m.body === "object" ? m.body : {}),
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

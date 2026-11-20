@@ -249,8 +249,42 @@ export interface Notification {
   read: boolean;
 }
 
+/**
+ * Lot lancé depuis REWEAR (mode assisté) : republier ou retirer plusieurs annonces. L'extension l'exécute
+ * dans l'onglet vinted.fr où vous l'avez démarré : suppression de l'ancienne annonce, formulaire rempli,
+ * vous cliquez « Ajouter », puis l'article suivant. Un seul lot à la fois.
+ */
+export type RunStep = "attente" | "suppression" | "remplissage" | "a_ajouter" | "fait" | "erreur" | "annule";
+
+export interface RunItem {
+  articleId: string;
+  ref: string;
+  title: string;
+  /** Annonce actuelle sur vinted.fr (à supprimer). */
+  oldUrl: string;
+  listingId: string;
+  taskId: string;
+  step: RunStep;
+  error: string | null;
+  newUrl: string | null;
+  at: number;
+}
+
+export interface Run {
+  id: string;
+  at: number;
+  kind: "republier" | "retirer";
+  status: "en_cours" | "termine" | "annule";
+  items: RunItem[];
+  /** Démarré dans un onglet vinted.fr (l'extension l'a pris en main). */
+  startedAt: number | null;
+  endedAt: number | null;
+}
+
 export interface VintedState {
   settings: VintedSettings;
+  /** Lot en cours ou dernier lot (republication / retrait). */
+  run: Run | null;
   now: number;
   listings: Listing[];
   conversations: Conversation[];

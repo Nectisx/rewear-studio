@@ -177,6 +177,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     const v = view();
     // sur l'annonce, le panneau reste le temps d'afficher la confirmation
     return (
+      !!runState.run ||
       v === "vendre" ||
       v === "messages" ||
       (v === "dressing" && prefs.sync && ownCloset()) ||
@@ -410,7 +411,9 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     return res;
   }
 
-  async function fill(article, report) {
+  async function fill(article, report, opts = {}) {
+    // un lot REWEAR écrit toujours les champs (semi-automatique choisi) ; sinon le mode du panneau décide
+    const writes = !!opts.fromRun || prefs.fillMode !== "copier";
     const done = [];
     const missing = [];
     const put = (node, value, label) => {
@@ -419,7 +422,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       done.push(label);
     };
     // mode copier-coller : rien n'est écrit dans les champs, vous collez chaque texte vous-même
-    if (prefs.fillMode !== "copier") {
+    if (writes) {
       put(field.title(), article.title, "titre");
       put(field.description(), article.description, "description");
       put(field.price(), priceText(article.price), "prix");
@@ -431,18 +434,19 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     if (!article.photos.length) missing.push(article.photosStale ? "photos (modifiées depuis leur préparation : à préparer de nouveau dans REWEAR)" : "photos (à préparer dans REWEAR)");
     else if (!input) missing.push("photos");
     else if (dropped || already > 0) photosKept = true; // un second dépôt les ajouterait en double
-    else if (prefs.fillMode !== "copier") photos = await dropPhotos(article, report);
+    else if (writes) photos = await dropPhotos(article, report);
     // listes de Vinted : seulement en mode remplissage (en copier-coller, chaque choix reste le vôtre)
     let lists = null;
-    if (prefs.fillMode !== "copier") {
+    if (writes) {
       try {
         lists = await fillLists(article.hints || {}, report);
       } catch {
         lists = { chosen: [], left: ["catégorie"], categoryOpen: false, categoryDone: false };
       }
     }
-    remember({ id: article.id, ref: article.ref, at: Date.now(), taskId: article.taskId || null, oldUrl: article.oldUrl || null });
-    return { done, missing, photos, photosKept, already, lists, copyMode: prefs.fillMode === "copier" };
+    // lot REWEAR : la fin est notée par le lot lui-même, pas par « C'est publié »
+    if (!opts.fromRun) remember({ id: article.id, ref: article.ref, at: Date.now(), taskId: article.taskId || null, oldUrl: article.oldUrl || null });
+    return { done, missing, photos, photosKept, already, lists, copyMode: !writes };
   }
 
   // --- vue « Vendre » ------------------------------------------------------------------------------------
@@ -1169,6 +1173,212 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     );
   }
 
+  // --- lot REWEAR (republier / retirer) : exécuté dans l'onglet où vous l'avez démarré -------------------
+  // Semi-automatique : l'extension supprime l'ancienne annonce et remplit la nouvelle ; « Ajouter » reste votre clic.
+  const RUN_KEY = "rewear-run-driver";
+  const FINAL_STEPS = ["fait", "erreur", "annule"];
+  const RUN_PAUSE = 10; // secondes entre deux articles
+  const runState = { run: null, busy: false, countdown: 0, error: "" };
+  const driving = () => {
+    try {
+      return !!runState.run && sessionStorage.getItem(RUN_KEY) === runState.run.id;
+    } catch {
+      return false;
+    }
+  };
+  const setDriving = (on) => {
+    try {
+      if (on && runState.run) sessionStorage.setItem(RUN_KEY, runState.run.id);
+      else sessionStorage.removeItem(RUN_KEY);
+    } catch {
+      // stockage de l'onglet indisponible : le lot ne survivra pas à un rechargement
+    }
+  };
+  const itemIdOf = (url) => (/\/items\/(\d{3,15})/.exec(String(url || "")) || [])[1] || null;
+  const runCurrent = () => (runState.run ? runState.run.items.find((i) => !FINAL_STEPS.includes(i.step)) || null : null);
+  const runDone = () => (runState.run ? runState.run.items.filter((i) => FINAL_STEPS.includes(i.step)).length : 0);
+  const RUN_LABEL = {
+    attente: "ouverture de l'ancienne annonce",
+    suppression: "suppression de l'ancienne annonce",
+    remplissage: "remplissage du formulaire",
+    a_ajouter: "vérifiez puis cliquez « Ajouter »",
+  };
+
+  async function loadRun() {
+    try {
+      const r = await send({ type: "run" });
+      runState.run = r && r.run && r.run.status === "en_cours" ? r.run : null;
+      if (!runState.run) setDriving(false);
+    } catch {
+      runState.run = null;
+    }
+  }
+  const report = (articleId, step, extra = {}) => send({ type: "runStep", body: { articleId, step, ...extra } });
+
+  async function deleteListing(oldId) {
+    const btn = await waitFor(() => document.querySelector('[data-testid="item-delete-button"]'), 10000);
+    if (!btn) throw new Error("Bouton « Supprimer » introuvable sur l'ancienne annonce.");
+    const before = new Set(document.querySelectorAll('[role="dialog"], [data-testid*="modal"]'));
+    btn.click();
+    // fenêtre de confirmation de Vinted : le bouton qui confirme (jamais « Annuler »)
+    const confirm = await waitFor(() => {
+      for (const d of document.querySelectorAll('[role="dialog"], [data-testid*="modal"]')) {
+        if (before.has(d)) continue;
+        const b = [...d.querySelectorAll("button")].find((x) => /supprimer|confirmer|oui/i.test(x.innerText || "") && !/annuler|non\b/i.test(x.innerText || ""));
+        if (b) return b;
+      }
+      return null;
+    }, 6000);
+    if (confirm) confirm.click();
+    const gone = await waitFor(() => !location.pathname.startsWith(`/items/${oldId}`) || !document.querySelector('[data-testid="item-delete-button"]'), 15000);
+    if (!gone) throw new Error("Suppression non confirmée par Vinted. Supprimez l'annonce vous-même, puis relancez le lot.");
+  }
+
+  async function goNextAfterPause() {
+    for (runState.countdown = RUN_PAUSE; runState.countdown > 0; runState.countdown--) {
+      render();
+      await sleep(1000);
+      if (!driving()) {
+        runState.countdown = 0;
+        render();
+        return;
+      }
+    }
+    render();
+    await loadRun();
+    const next = runCurrent();
+    if (next && driving()) location.assign(next.oldUrl);
+    else render();
+  }
+
+  /** Une étape du lot, selon la page affichée. Appelé au chargement, à chaque changement de page et régulièrement. */
+  async function driveRun() {
+    if (runState.busy || !driving()) return;
+    runState.busy = true;
+    try {
+      await loadRun();
+      const item = runCurrent();
+      if (!item || !driving()) {
+        setDriving(false);
+        return;
+      }
+      const oldId = itemIdOf(item.oldUrl);
+      const path = location.pathname;
+      const onOld = !!oldId && path.startsWith(`/items/${oldId}`);
+      if (item.step === "attente" || item.step === "suppression") {
+        if (!onOld) {
+          location.assign(item.oldUrl);
+          return;
+        }
+        await waitFor(() => document.querySelector('[data-testid="item-delete-button"], h1'), 10000);
+        // annonce déjà supprimée (rechargement en pleine suppression) : la page n'a plus de bouton
+        if (item.step === "suppression" && !document.querySelector('[data-testid="item-delete-button"]')) {
+          await report(item.articleId, "supprimee");
+        } else {
+          await report(item.articleId, "suppression");
+          await deleteListing(oldId);
+          await report(item.articleId, "supprimee");
+        }
+        if (runState.run.kind === "republier") location.assign("https://www.vinted.fr/items/new");
+        else void goNextAfterPause();
+        return;
+      }
+      if (item.step === "remplissage") {
+        if (view() !== "vendre" || !/^\/items\/new/.test(path)) {
+          location.assign("https://www.vinted.fr/items/new");
+          return;
+        }
+        await waitFor(() => field.title() && field.photos(), 15000);
+        if (!item.article) throw new Error("Données de l'article absentes.");
+        if (!item.article.photos.length) throw new Error(item.article.photosStale ? "photos modifiées depuis leur préparation : relancez le lot depuis REWEAR" : "photos non préparées : relancez le lot depuis REWEAR");
+        const r = await fill(item.article, (t) => {
+          runState.error = "";
+          const b = root.querySelector('[data-rw="run-step"]');
+          if (b) b.textContent = t;
+        }, { fromRun: true });
+        state.filled = { article: item.article, ...r };
+        await report(item.articleId, "a_ajouter");
+        await loadRun();
+        // rien ne reste à choisir : le panneau se replie pour dégager « Ajouter »
+        open = !!(r.lists && r.lists.left.length) || r.missing.length > 0;
+        render();
+        return;
+      }
+      if (item.step === "a_ajouter") {
+        const newId = itemIdOf(path);
+        if (/^\/items\/\d+/.test(path) && newId && newId !== oldId && ownItem()) {
+          await report(item.articleId, "fait", { url: location.href.split(/[?#]/)[0] });
+          state.filled = null;
+          await loadRun();
+          if (runCurrent()) void goNextAfterPause();
+          else {
+            setDriving(false);
+            state.note = "Lot terminé : toutes les annonces sont republiées.";
+          }
+        }
+        render();
+      }
+    } catch (e) {
+      runState.error = e.message;
+      const item = runCurrent();
+      if (item) {
+        try {
+          await report(item.articleId, "erreur", { error: e.message });
+        } catch {
+          // REWEAR injoignable : l'erreur reste affichée dans le panneau
+        }
+        await loadRun();
+        if (runCurrent()) void goNextAfterPause();
+      }
+      render();
+    } finally {
+      runState.busy = false;
+    }
+  }
+
+  function runCard() {
+    const run = runState.run;
+    if (!run) return null;
+    const total = run.items.length;
+    const done = runDone();
+    const item = runCurrent();
+    const here = driving();
+    const verb = run.kind === "republier" ? "republier" : "retirer";
+    return el(
+      "div",
+      { class: "card", "data-rw": "run" },
+      el("div", { class: "row" }, el("strong", { text: `Lot REWEAR · ${done}/${total} ${run.kind === "republier" ? "republiée" : "retirée"}${done > 1 ? "s" : ""}` })),
+      el("div", { style: "margin-top:8px;height:8px;border-radius:999px;background:#243044;overflow:hidden", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done) }, el("div", { style: `height:100%;width:${Math.round((done / Math.max(1, total)) * 100)}%;background:#1abb9c;transition:width .4s` })),
+      !here
+        ? [
+            el("div", { class: "sub", style: "margin-top:8px", text: `${total - done} annonce${total - done > 1 ? "s" : ""} à ${verb}. L'extension supprime l'ancienne annonce${run.kind === "republier" ? ", remplit la nouvelle, puis attend votre clic sur « Ajouter »" : ""}.` }),
+            el("button", {
+              class: "b",
+              style: "margin-top:8px",
+              "data-rw": "run-start",
+              text: "Démarrer le lot ici",
+              on: {
+                click: async () => {
+                  setDriving(true);
+                  try {
+                    await report("", "start");
+                  } catch {
+                    // départ noté à la prochaine étape
+                  }
+                  render();
+                  void driveRun();
+                },
+              },
+            }),
+          ]
+        : [
+            item ? el("div", { class: item.step === "a_ajouter" ? "warn" : "sub", style: "margin-top:8px", "data-rw": "run-step", text: `${item.ref} · ${runState.countdown ? `article suivant dans ${runState.countdown} s` : RUN_LABEL[item.step] || item.step}` }) : null,
+            runState.error ? el("div", { class: "err", style: "margin-top:6px", text: runState.error }) : null,
+            el("div", { class: "row", style: "margin-top:8px" }, el("button", { class: "b g", text: "Mettre en pause", title: "Le lot reste en cours : « Démarrer le lot ici » le reprend", on: { click: () => (setDriving(false), render()) } })),
+          ],
+    );
+  }
+
   // --- diagnostic : quels repères de Vinted sont trouvés sur cette page ---------------------------------
   async function runDiagnostic() {
     const v = view();
@@ -1225,7 +1435,15 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         el("button", {
           class: "launch",
           "data-rw": "launch",
-          text: f ? `✓ ${f.article.ref} rempli · rappels` : confirm ? `R · ${last.ref} publié ?` : state.sync && !state.sync.error ? "R ✓" : "R",
+          text: runState.run
+            ? `R · lot ${runDone()}/${runState.run.items.length}${runCurrent() && runCurrent().step === "a_ajouter" && driving() ? " · cliquez « Ajouter »" : ""}`
+            : f
+              ? `✓ ${f.article.ref} rempli · rappels`
+              : confirm
+                ? `R · ${last.ref} publié ?`
+                : state.sync && !state.sync.error
+                  ? "R ✓"
+                  : "R",
           title: f ? "Rouvrir REWEAR : ce qu'il reste à choisir dans Vinted" : confirm ? "Noter cette annonce comme publiée dans REWEAR" : state.sync ? state.sync.text : "REWEAR pour Vinted",
           "aria-label": "Ouvrir le panneau REWEAR",
           on: {
@@ -1245,12 +1463,14 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     if (state.note) body.append(el("div", { class: "card ok", "data-rw": "note", text: state.note }));
     const diag = diagCard();
     if (diag) body.append(diag);
-    const pub = publishedCard();
+    const rc = runCard();
+    if (rc) body.append(rc);
+    const pub = runState.run ? null : publishedCard();
     const sc = syncCard();
     if (sc) body.append(sc);
     if (v === "vendre") body.append(...sellView());
     else if (v === "messages") body.append(...messagesView());
-    else if (!pub && !sc) body.append(el("p", { class: "sub", text: "Ouvrez « Vendre » pour remplir une annonce depuis REWEAR, ou une conversation pour préparer une réponse." }));
+    else if (!pub && !sc && !rc) body.append(el("p", { class: "sub", text: "Ouvrez « Vendre » pour remplir une annonce depuis REWEAR, ou une conversation pour préparer une réponse." }));
     if (pub) body.append(pub);
     const head = el(
       "div",
@@ -1333,6 +1553,8 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     if (view() !== "vendre") state.filled = null;
     sync(true);
     scheduleSync();
+    // lot en cours dans cet onglet : étape suivante une fois la page affichée
+    if (driving()) setTimeout(() => void driveRun(), 1500);
   };
   // l'API Navigation prévient tout de suite ; la vérification régulière reste en secours
   try {
@@ -1341,6 +1563,14 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     // navigateur sans API Navigation
   }
   setInterval(onNav, 1000);
+  // lot : suivi régulier (la fin d'une étape peut venir de REWEAR, ex. « Arrêter »)
+  setInterval(async () => {
+    const had = !!runState.run;
+    if (driving()) return void driveRun();
+    await loadRun();
+    if (had !== !!runState.run) sync(false);
+    else if (runState.run && open) render();
+  }, 5000);
 
   const boot = () => {
     if (!document.body) return setTimeout(boot, 200);
@@ -1350,6 +1580,10 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         if (c && c.last && Number.isFinite(c.last.at) && Date.now() - c.last.at < DAY) last = c.last;
         sync(true);
         scheduleSync();
+        void loadRun().then(() => {
+          sync(false);
+          if (driving()) setTimeout(() => void driveRun(), 1500);
+        });
       });
       chrome.storage.onChanged.addListener((ch, area) => {
         if (area !== "local") return;

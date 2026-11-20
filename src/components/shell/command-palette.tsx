@@ -26,6 +26,7 @@ const PAGE_KEYS: NavKey[] = [
   "stock",
   "revue",
   "vinted-poster",
+  "vinted-republier",
   "vinted-messages",
   "vinted-offres",
   "vinted-ventes",

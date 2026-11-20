@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PlusCircle,
+  RefreshCw,
   ScrollText,
   Send,
   Settings2,
@@ -176,6 +177,7 @@ function Sidebar({ active, rail, drawer, onNavigate, onClose }: { active: NavKey
       title: SECTION_LABELS.vendre,
       items: [
         item("vinted-poster", Send, linked ? readyToPost : 0),
+        item("vinted-republier", RefreshCw),
         item("vinted-messages", MessageCircle, c.messages + c.offers),
         item("vinted-ventes", Truck, c.toShip, "warn"),
         item("vinted-planning", CalendarClock),

@@ -11,6 +11,7 @@ import {
   type Offer,
   type Order,
   type PlanItem,
+  type Run,
   type Task,
   type VintedImport,
   type VintedSettings,
@@ -36,6 +37,7 @@ export function vdb() {
       CREATE TABLE IF NOT EXISTS v_notifications (id TEXT PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS v_sim (id TEXT PRIMARY KEY, due_hour INTEGER NOT NULL, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS v_imports (item_id TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS v_runs (id TEXT PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL);
     `);
     (globalThis as { __rewearVdb?: unknown }).__rewearVdb = db;
   }
@@ -184,6 +186,7 @@ export const orders = table<Order>("v_orders", "at");
 export const tasks = table<Task>("v_tasks", "at");
 export const planning = table<PlanItem>("v_planning", "due_at", "ASC");
 export const notifications = table<Notification>("v_notifications", "at");
+export const runs = table<Run>("v_runs", "at");
 
 export function journal(at: number, actor: JournalEntry["actor"], action: string, articleId: string | null, detail: string) {
   vdb().prepare("INSERT INTO v_journal (at, actor, action, article_id, detail) VALUES (?, ?, ?, ?, ?)").run(at, actor, action, articleId, detail);

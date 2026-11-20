@@ -4,6 +4,7 @@ import { advanceClock, clock, conversations, getArticle, getSettings, journal, l
 import { connectorFor } from "@/lib/server/vinted/connector";
 import { applyOfferDecision, confirmTask, handleBuyerMessage, handleOffer, markShipped, planPublication, publishNow, resetSimulation, schedulePublications, snapshot, tick } from "@/lib/server/vinted/engine";
 import { floorOf } from "@/lib/vinted/rules";
+import { cancelRun, RunError, startRun } from "@/lib/server/vinted/runs";
 
 const bad = (message: string, status = 400) => Response.json({ error: { code: "bad_request", message, retryable: false } }, { status });
 const str = (v: unknown, max = 2000) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -54,6 +55,21 @@ export async function POST(req: Request) {
           });
         if (done) patchStock(id, { stage: "atelier" }, now);
         journal(now, "vous", "Retrait de la vente", id, done ? "Annonce retirée." : "Tâche créée (mode assisté).");
+        break;
+      }
+      case "run_start": {
+        const kind = b.kind === "retirer" ? "retirer" : "republier";
+        const ids = Array.isArray(b.articleIds) ? b.articleIds.filter((x): x is string => typeof x === "string") : [];
+        try {
+          const { skipped } = startRun(kind, ids, now);
+          return Response.json({ ...snapshot(), skipped });
+        } catch (e) {
+          if (e instanceof RunError) return bad(e.message);
+          throw e;
+        }
+      }
+      case "run_cancel": {
+        cancelRun(now);
         break;
       }
       case "republish": {

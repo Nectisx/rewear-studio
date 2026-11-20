@@ -26,6 +26,7 @@ import {
   vdb,
   vid,
 } from "./db";
+import { lastRun } from "./runs";
 import { eur } from "@/lib/format";
 
 /**
@@ -539,6 +540,7 @@ export function snapshot(): VintedState {
   for (const a of allArticles()) if (a.stock?.rev) stock[a.id] = a.stock;
   return {
     settings: getSettings(),
+    run: lastRun(),
     now: clock(),
     listings: listings.all(),
     conversations: conversations.all(),
