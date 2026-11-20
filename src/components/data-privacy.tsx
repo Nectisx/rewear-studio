@@ -135,7 +135,7 @@ export function DataPanel() {
         </li>
         <li>
           <strong className="text-fg">Conservation chez les services :</strong> Claude (Anthropic) efface les données de l&apos;API sous 30 jours, sauf usage abusif ou
-          obligation légale ; l&apos;app demande à fal.ai de ne pas garder l&apos;historique et d&apos;effacer les résultats après 1 heure ; Photoroom indique
+          obligation légale ; Cloudflare Workers AI ne garde ni la photo envoyée ni l&apos;image rendue après la réponse et ne s&apos;en sert pas pour entraîner ses modèles ; l&apos;app demande à fal.ai de ne pas garder l&apos;historique et d&apos;effacer les résultats après 1 heure ; Photoroom indique
           supprimer les images juste après la réponse (service facultatif : sa clé se place dans le fichier .env.local, il n&apos;a pas de carte dans Réglages).
         </li>
       </ul>

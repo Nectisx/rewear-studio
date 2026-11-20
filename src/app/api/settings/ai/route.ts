@@ -25,6 +25,15 @@ function info(): AiSettingsInfo {
       editModel: cfg.fal?.editEndpoint ?? null,
       savedInApp: !!saved.falKey,
     },
+    cloudflare: {
+      configured: !!cfg.cloudflare,
+      source: cfg.keySource.cloudflare,
+      masked: maskKey(cfg.cloudflare?.token),
+      account: cfg.cloudflare ? `${cfg.cloudflare.accountId.slice(0, 4)}…${cfg.cloudflare.accountId.slice(-4)}` : null,
+      editModel: cfg.cloudflare?.editModel ?? null,
+      savedInApp: !!(saved.cfAccountId && saved.cfToken),
+      active: cfg.dewrinkleProvider === "cloudflare",
+    },
     local: cfg.local ? { model: cfg.local.label, license: cfg.local.license } : null,
     retouchProvider: cfg.retouchProvider,
   };
@@ -39,14 +48,14 @@ export async function GET(req: Request) {
 }
 
 /**
- * Enregistre ou efface une clé (anthropicKey, falKey). null efface la clé enregistrée dans l'app
- * (celle de .env.local, s'il y en a une, reprend alors la main). Depuis le PC uniquement.
+ * Enregistre ou efface une clé (anthropicKey, falKey, cloudflare = { accountId, token }). null efface la clé
+ * enregistrée dans l'app (celle de .env.local, s'il y en a une, reprend alors la main). Depuis le PC uniquement.
  */
 export async function PUT(req: Request) {
   await connection();
   const { blocked } = storeGuard(req, { localOnly: true });
   if (blocked) return blocked;
-  let b: { anthropicKey?: string | null; falKey?: string | null };
+  let b: { anthropicKey?: string | null; falKey?: string | null; cloudflare?: { accountId?: string; token?: string } | null };
   try {
     b = (await req.json()) as typeof b;
   } catch {
@@ -63,8 +72,24 @@ export async function PUT(req: Request) {
       patch[k] = v;
     }
   }
+  // Cloudflare : identifiant de compte (32 caractères hexadécimaux) et jeton d'API, enregistrés ensemble
+  let cf: { cfAccountId: string; cfToken: string } | null | undefined;
+  if ("cloudflare" in b) {
+    if (b.cloudflare === null) cf = null;
+    else {
+      const id = typeof b.cloudflare?.accountId === "string" ? b.cloudflare.accountId.trim() : "";
+      const token = plausibleKey(b.cloudflare?.token);
+      if (!/^[0-9a-f]{32}$/i.test(id)) return bad("Identifiant de compte Cloudflare invalide : 32 caractères (chiffres et lettres a à f), visible dans le tableau de bord.");
+      if (!token) return bad("Jeton Cloudflare invalide : collez-le tel quel, sans espace.");
+      cf = { cfAccountId: id, cfToken: token };
+    }
+  }
   writeSecrets((s) => {
     const next = { ...s };
+    if (cf === null) {
+      delete next.cfAccountId;
+      delete next.cfToken;
+    } else if (cf) Object.assign(next, cf);
     for (const [k, v] of Object.entries(patch) as ["anthropicKey" | "falKey", string | undefined][]) {
       if (v === undefined) delete next[k];
       else next[k] = v;

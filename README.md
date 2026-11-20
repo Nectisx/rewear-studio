@@ -64,7 +64,7 @@ Un appareil du réseau qui n'est pas relié ne voit rien : ni stock, ni photos, 
 **Traitement par lot** (accueil)
 - Prépare tous les articles « à l'atelier » d'un coup : détourage, redressement, recadrage et lumière de chaque photo, puis rédaction des annonces, avec une seule barre de progression et un bouton « Annuler le lot ».
 - Fond choisi selon la couleur du vêtement (blanc pour le foncé ou le coloré, gris clair pour le clair), jamais par-dessus un fond choisi à la main ou par un préréglage.
-- Repassage IA (payant, fal.ai) limité à la photo principale de chaque article, sur option.
+- Repassage IA (gratuit avec Cloudflare, sinon payant avec fal.ai) limité à la photo principale de chaque article, sur option.
 - Coût prévu affiché avant le clic, fournisseur nommé ; « Relancer les erreurs » à la fin.
 
 **Photos**
@@ -90,7 +90,7 @@ Un appareil du réseau qui n'est pas relié ne voit rien : ni stock, ni photos, 
 - Fonds sans IA : blanc, gris clair, beige, tapis blanc, tapis noir, parquet clair, béton gris, ou fond d'origine avec lumière améliorée.
 - Scènes réalistes générées par IA (`FAL_KEY`) : tapis noir et plante, gris studio, béton, lin beige, parquet chevron, marbre blanc, ou une description libre. Seul le décor est généré, une fois, puis réutilisé ; le vêtement y est posé avec ses pixels d'origine.
 - Marge de recadrage : serré, normal, large.
-- Repassage IA (retrait des plis, `FAL_KEY`, modèle Nano Banana 2 par défaut) : désactivé par défaut, jamais sur étiquette, logo, détail ou défaut. Le vêtement étant redessiné, la vue « Modifié » montre en jaune les pixels changés, et la photo n'est **pas exportée** tant qu'elle n'a pas été comparée et validée.
+- Repassage IA (retrait des plis) : **gratuit** avec Cloudflare Workers AI (modèle FLUX.2 [klein] 4B, environ 90 photos par jour sans carte bancaire ; identifiant de compte et jeton dans Réglages › IA et services, ou `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN`), en définition réduite (entrée 512 px, rendu 1024 px). Ou payant avec fal.ai (`FAL_KEY`, Nano Banana 2 en 2K) : choisi seulement s'il est le seul configuré, ou avec `DEWRINKLE_PROVIDER=fal`. Quota gratuit atteint : la photo passe en erreur avec un message clair, rien n'est facturé, il revient à minuit UTC. Désactivé par défaut, jamais sur étiquette, logo, détail ou défaut. Le vêtement étant redessiné, la vue « Modifié » montre en jaune les pixels changés, et la photo n'est **pas exportée** tant qu'elle n'a pas été comparée et validée.
 
 **Annonce**
 - Analyse des photos par Claude, en sortie JSON stricte : chaque information est **« Proposée par l'IA »** jusqu'à votre confirmation.
@@ -191,7 +191,7 @@ Un appareil du réseau qui n'est pas relié ne voit rien : ni stock, ni photos, 
 | 1. Analyse | `POST /api/analyze` → Claude (Messages API, `output_config.format` JSON Schema) |
 | 2. Rédaction | `POST /api/write` → Claude, puis validation par règles |
 | 3. Retouche | `POST /api/retouch` → **modèle local** U²-Net ou BiRefNet-lite (onnxruntime-node + sharp, une photo à la fois), **ou** Photoroom `v1/segment` (`channels=alpha`) en synchrone, **ou** fal.ai BiRefNet en file d'attente (`202` + `GET /api/retouch/status`) |
-| 3 bis. Repassage | `POST /api/dewrinkle` → fal.ai `nano-banana-2/edit` (file d'attente), puis détourage de l'image repassée |
+| 3 bis. Repassage | `POST /api/dewrinkle` → Cloudflare Workers AI `flux-2-klein-4b` (réponse directe, gratuit) ou fal.ai `nano-banana-2/edit` (file d'attente), puis détourage de l'image repassée |
 | 3 ter. Scènes | `POST /api/scene` → fal.ai `nano-banana-2` (texte vers image, fond seul), stockée sur l'appareil |
 
 **Traitements longs.** Une requête courte par photo, aucune requête ouverte pendant des minutes. Le statut de chaque photo est enregistré. Les tâches fal.ai sont reprises après un rechargement, sans nouvel appel payant. Une tâche synchrone interrompue est marquée « interrompue » et se relance d'un clic.

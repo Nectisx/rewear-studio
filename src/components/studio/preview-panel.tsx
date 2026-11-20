@@ -36,7 +36,7 @@ import { Button } from "../ui/button";
 import { Notice, Segmented, SliderField, Toggle } from "../ui/primitives";
 import { FinalThumb } from "../final-thumb";
 import { useMediaQuery, usePreview } from "./hooks";
-import { missingKey } from "@/lib/keys-help";
+import { missingDewrinkle } from "@/lib/keys-help";
 
 type View = "final" | "compare" | "removed" | "changes";
 
@@ -288,7 +288,7 @@ function PhotoStatusBar({ article, photo, version, cutout, needs, busy }: { arti
           variant="primary"
           icon={photo.dewrinkle ? <Shirt className="size-3.5" /> : <Sparkles className="size-3.5" />}
           onClick={() => enqueuePhotos([photo.id])}
-          title={photo.dewrinkle ? "Repassage IA puis détourage (appels payants)" : caps?.retouch.available && !article.demo ? "Lance un détourage IA (appel payant)" : "Détourage simulé, sans IA"}
+          title={photo.dewrinkle ? (caps?.dewrinkle.paid ? "Repassage IA puis détourage (appels payants)" : "Repassage IA gratuit (Cloudflare) puis détourage") : caps?.retouch.available && !article.demo ? "Lance un détourage IA (appel payant)" : "Détourage simulé, sans IA"}
         >
           {photo.job.status === "error" ? "Relancer" : photo.dewrinkle ? "Repasser et détourer" : "Retoucher cette photo"}
         </Button>
@@ -337,7 +337,7 @@ function PhotoControls({
   const dewrinkleReason = article.demo
     ? "Le repassage IA n'est pas disponible sur l'article d'exemple."
     : !caps?.dewrinkle.available
-      ? missingKey("fal", "Repassage IA")
+      ? missingDewrinkle()
       : !multi && !canDewrinkle(photo)
         ? "Pas de repassage sur les photos d'étiquette, de logo, de détail ou de défaut : elles doivent rester strictement d'origine."
         : !multi && !canSegment
@@ -429,7 +429,9 @@ function PhotoControls({
           }
           hint={
             dewrinkleReason ??
-            "Modèle génératif : le vêtement est redessiné sans plis. Une image IA payante par photo. Résultat à comparer puis valider avant l'export ; taches et défauts doivent rester visibles."
+            (caps?.dewrinkle.paid
+              ? "Modèle génératif : le vêtement est redessiné sans plis. Une image IA payante par photo. Résultat à comparer puis valider avant l'export ; taches et défauts doivent rester visibles."
+              : "Modèle génératif gratuit (Cloudflare, environ 90 photos par jour) : le vêtement est redessiné sans plis, en définition réduite. À comparer puis valider avant l'export ; taches et défauts doivent rester visibles.")
           }
         />
       </div>

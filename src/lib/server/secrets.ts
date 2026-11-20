@@ -12,6 +12,9 @@ import { randomBytes } from "node:crypto";
 export interface Secrets {
   anthropicKey?: string;
   falKey?: string;
+  /** Cloudflare Workers AI (repassage gratuit) : identifiant de compte et jeton d'API « Workers AI ». */
+  cfAccountId?: string;
+  cfToken?: string;
   /** Jetons Vinted Pro Integrations (« clé d'accès,clé de signature »), par environnement. */
   vpi?: { production?: string; sandbox?: string };
   /**

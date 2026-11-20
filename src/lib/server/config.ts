@@ -19,9 +19,14 @@ export function getConfig() {
   const anthropicKey = clean(saved.anthropicKey) ?? clean(env.ANTHROPIC_API_KEY);
   const photoroomKey = clean(env.PHOTOROOM_API_KEY);
   const falKey = clean(saved.falKey) ?? clean(env.FAL_KEY);
+  // Cloudflare : les deux valeurs viennent ensemble, de l'app ou de .env.local
+  const cfApp = clean(saved.cfAccountId) && clean(saved.cfToken);
+  const cfAccountId = cfApp ? clean(saved.cfAccountId) : clean(env.CLOUDFLARE_ACCOUNT_ID);
+  const cfToken = cfApp ? clean(saved.cfToken) : clean(env.CLOUDFLARE_API_TOKEN);
   const keySource = {
     anthropic: clean(saved.anthropicKey) ? ("app" as const) : clean(env.ANTHROPIC_API_KEY) ? ("env" as const) : null,
     fal: clean(saved.falKey) ? ("app" as const) : clean(env.FAL_KEY) ? ("env" as const) : null,
+    cloudflare: cfApp ? ("app" as const) : cfAccountId && cfToken ? ("env" as const) : null,
   };
   const preferred = clean(env.SEGMENTATION_PROVIDER);
 
@@ -34,6 +39,11 @@ export function getConfig() {
   else if (local) retouchProvider = "local";
   else if (photoroomKey) retouchProvider = "photoroom";
   else if (falKey) retouchProvider = "fal";
+
+  const cloudflare = cfAccountId && cfToken ? { accountId: cfAccountId, token: cfToken, editModel: clean(env.CLOUDFLARE_EDIT_MODEL) ?? "@cf/black-forest-labs/flux-2-klein-4b" } : null;
+  // Repassage IA : Cloudflare (gratuit) d'abord ; fal.ai seulement s'il est demandé (DEWRINKLE_PROVIDER=fal) ou seul configuré
+  const dewrinkleProvider: "cloudflare" | "fal" | null =
+    clean(env.DEWRINKLE_PROVIDER) === "fal" && falKey ? "fal" : cloudflare ? "cloudflare" : falKey ? "fal" : null;
 
   return {
     anthropic: anthropicKey
@@ -64,6 +74,8 @@ export function getConfig() {
           sceneResolution: clean(env.FAL_SCENE_RESOLUTION) ?? "2K",
         }
       : null,
+    cloudflare,
+    dewrinkleProvider,
     retouchProvider,
     local,
     keySource,

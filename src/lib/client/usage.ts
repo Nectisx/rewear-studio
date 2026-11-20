@@ -4,7 +4,7 @@
  * Les prix unitaires viennent des pages tarifaires officielles relevées le 11 novembre 2026
  * (docs/04-comparatif-ia.md). Quand un prix n'est pas publié, aucun montant n'est estimé.
  */
-export type UsageKind = "segment_local" | "segment_photoroom" | "segment_fal" | "dewrinkle" | "scene" | "analysis" | "writing";
+export type UsageKind = "segment_local" | "segment_photoroom" | "segment_fal" | "dewrinkle" | "dewrinkle_free" | "scene" | "analysis" | "writing";
 
 export interface Usage {
   since: number;
@@ -17,6 +17,7 @@ export const USAGE_LABELS: Record<UsageKind, { label: string; provider: string; 
   segment_local: { label: "Détourages IA locaux", provider: "sur cet ordinateur", unitUsd: 0 },
   segment_photoroom: { label: "Détourages Photoroom", provider: "Photoroom", unitUsd: 0.02, note: "offre Basic" },
   segment_fal: { label: "Détourages fal.ai", provider: "fal.ai", unitUsd: null, note: "prix non publié" },
+  dewrinkle_free: { label: "Repassages IA gratuits", provider: "Cloudflare Workers AI", unitUsd: 0, note: "quota gratuit du jour, environ 90 photos" },
   dewrinkle: { label: "Repassages IA", provider: "fal.ai", unitUsd: 0.12, note: "Nano Banana 2 edit en 2K, réglage par défaut" },
   scene: { label: "Scènes générées", provider: "fal.ai", unitUsd: 0.12, note: "Nano Banana 2 en 2K, réglage par défaut" },
   analysis: { label: "Analyses de photos", provider: "Claude (Anthropic)", unitUsd: 0.026, note: "estimation : 4 photos, tokens non mesurés" },

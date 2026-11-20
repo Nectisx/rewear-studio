@@ -285,6 +285,7 @@ export interface Photo {
 export interface AiSettingsInfo {
   anthropic: { configured: boolean; source: "app" | "env" | null; masked: string | null; analysisModel: string | null; writingModel: string | null; savedInApp: boolean };
   fal: { configured: boolean; source: "app" | "env" | null; masked: string | null; editModel: string | null; savedInApp: boolean };
+  cloudflare: { configured: boolean; source: "app" | "env" | null; masked: string | null; account: string | null; editModel: string | null; savedInApp: boolean; active: boolean };
   local: { model: string; license: string } | null;
   retouchProvider: "local" | "photoroom" | "fal" | null;
 }
@@ -302,7 +303,8 @@ export interface Capabilities {
     /** Le fournisseur actif facture chaque photo. */
     paid?: boolean;
   };
-  dewrinkle: { available: boolean; model: string | null };
+  /** Repassage IA : Cloudflare Workers AI (gratuit, quota du jour) ou fal.ai (payant). */
+  dewrinkle: { available: boolean; model: string | null; provider?: "cloudflare" | "fal" | null; paid?: boolean };
   scenes: { available: boolean; model: string | null };
   access: { required: boolean; granted: boolean };
   limits: { maxUploadBytes: number; maxPhotos: number };

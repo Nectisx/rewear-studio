@@ -20,7 +20,12 @@ export async function GET(req: Request) {
       local: cfg.local ? { model: cfg.local.label, license: cfg.local.license } : null,
       paid: cfg.retouchProvider === "photoroom" || cfg.retouchProvider === "fal",
     },
-    dewrinkle: { available: !!cfg.fal, model: cfg.fal?.editEndpoint ?? null },
+    dewrinkle: {
+      available: !!cfg.dewrinkleProvider,
+      provider: cfg.dewrinkleProvider,
+      model: cfg.dewrinkleProvider === "cloudflare" ? (cfg.cloudflare?.editModel ?? null) : (cfg.fal?.editEndpoint ?? null),
+      paid: cfg.dewrinkleProvider === "fal",
+    },
     scenes: { available: !!cfg.fal, model: cfg.fal?.sceneEndpoint ?? null },
     access: { required: !!cfg.accessCode, granted: hasAccess(req) },
     limits: { maxUploadBytes: 4 * 1024 * 1024, maxPhotos: MAX_PHOTOS_PER_ARTICLE },

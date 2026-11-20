@@ -67,7 +67,7 @@ import { ConfirmDialog, Dialog, SectionTitle, Segmented } from "../ui/primitives
 import { StoredImage } from "../stored-image";
 import { DropZone, PhotoInputs, type PhotoInputsHandle } from "../photo-inputs";
 import { reportImport } from "../dashboard/dashboard";
-import { missingKey } from "@/lib/keys-help";
+import { missingDewrinkle } from "@/lib/keys-help";
 
 export interface Selection {
   mode: boolean;
@@ -406,7 +406,7 @@ function BulkBar({ article, photos, selection }: { article: Article; photos: Pho
   const allKeep = sel.length > 0 && sel.every((p) => p.keepOriginalBackground);
   const allExcluded = sel.length > 0 && sel.every((p) => !p.includeInExport);
   const toProcess = sel.filter((p) => photoNeedsSegmentation(p, article) || p.job.status === "error").length;
-  const dewrinkleReason = noneReason ?? (article.demo ? "Indisponible sur l'article d'exemple." : !caps?.dewrinkle.available ? missingKey("fal", "Repassage IA") : null);
+  const dewrinkleReason = noneReason ?? (article.demo ? "Indisponible sur l'article d'exemple." : !caps?.dewrinkle.available ? missingDewrinkle() : null);
 
   return (
     <div className="mt-3 grid gap-2 rounded-2xl border border-white/15 bg-white/[0.04] p-2.5" role="toolbar" aria-label="Actions sur les photos sélectionnées">

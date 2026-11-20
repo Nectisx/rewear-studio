@@ -18,7 +18,7 @@ import { pollJob, readError, StepError } from "./jobs";
 import { getArticle, getPhoto, loadCapabilities, photoUsesCutout, updatePhoto, useStudio } from "./store";
 import { sleep, uid } from "./util";
 import { recordUsage, type UsageKind } from "./usage";
-import { missingKey } from "@/lib/keys-help";
+import { missingDewrinkle } from "@/lib/keys-help";
 
 const SEGMENT_USAGE: Partial<Record<SegmentProvider, UsageKind>> = { local: "segment_local", photoroom: "segment_photoroom", fal: "segment_fal" };
 
@@ -149,7 +149,7 @@ async function processPhoto(id: string, signal: AbortSignal) {
 
     if (wantGen) {
       if (article.demo) throw new StepError("Le repassage IA n'est pas disponible sur l'article d'exemple.", false);
-      if (!caps.dewrinkle.available) throw new StepError(`${missingKey("fal", "Repassage IA")} Ou désactivez le repassage.`, false);
+      if (!caps.dewrinkle.available) throw new StepError(`${missingDewrinkle()} Ou désactivez le repassage.`, false);
       imageKey = photo.job.pendingImageKey ?? (await dewrinkle(id, signal));
       const b = await getBlob(imageKey);
       if (!b) throw new StepError("Image repassée introuvable : relancez la photo.", true);
@@ -278,6 +278,8 @@ async function processPhoto(id: string, signal: AbortSignal) {
 async function dewrinkle(id: string, signal: AbortSignal): Promise<string> {
   const photo = getPhoto(id)!;
   let job = photo.job.remoteKind === "edit" ? photo.job.remoteJob : undefined;
+  // Cloudflare (gratuit) répond directement avec l'image ; fal.ai (payant) passe par une file d'attente
+  let direct: Blob | null = null;
   if (!job) {
     setStep(id, "Repassage IA · envoi", { provider: undefined });
     const work = await getBlob(photo.workKey);
@@ -293,16 +295,24 @@ async function dewrinkle(id: string, signal: AbortSignal): Promise<string> {
       if (signal.aborted) throw e;
       throw new StepError("Connexion au serveur impossible.", true, "network");
     }
-    if (res.status !== 202) throw await readError(res, "Repassage impossible");
-    job = ((await res.json()) as { job: string }).job;
-    updatePhoto(id, (p) => void (p.job = { ...p.job, remoteJob: job, remoteKind: "edit", step: "Repassage IA · en file d'attente" }));
+    if (res.status === 200 && (res.headers.get("content-type") ?? "").startsWith("image/")) {
+      direct = await res.blob();
+      recordUsage("dewrinkle_free");
+    } else {
+      if (res.status !== 202) throw await readError(res, "Repassage impossible");
+      job = ((await res.json()) as { job: string }).job;
+      updatePhoto(id, (p) => void (p.job = { ...p.job, remoteJob: job, remoteKind: "edit", step: "Repassage IA · en file d'attente" }));
+    }
   }
   let blob: Blob;
-  try {
-    blob = await pollJob(job, (s) => setStep(id, s.running ? "Repassage IA en cours" : "Repassage IA · en file d'attente"), undefined, signal);
-    recordUsage("dewrinkle");
-  } finally {
-    updatePhoto(id, (p) => void (p.job = { ...p.job, remoteJob: undefined, remoteKind: undefined }));
+  if (direct) blob = direct;
+  else {
+    try {
+      blob = await pollJob(job!, (s) => setStep(id, s.running ? "Repassage IA en cours" : "Repassage IA · en file d'attente"), undefined, signal);
+      recordUsage("dewrinkle");
+    } finally {
+      updatePhoto(id, (p) => void (p.job = { ...p.job, remoteJob: undefined, remoteKind: undefined }));
+    }
   }
   setStep(id, "Repassage IA · alignement");
   const src = await decodeBlob(blob);

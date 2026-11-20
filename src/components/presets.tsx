@@ -214,7 +214,11 @@ function PresetEditorInner({
                 <Shirt className="size-4" aria-hidden /> Repassage IA
               </span>
             }
-            hint={caps?.dewrinkle.available ? "Retire les plis (génératif, à valider photo par photo). Jamais sur les gros plans." : "Nécessite une clé fal.ai (Réglages › IA et services)."}
+            hint={
+              caps?.dewrinkle.available
+                ? `Retire les plis (génératif, ${caps.dewrinkle.paid ? "payant" : "gratuit"}, à valider photo par photo). Jamais sur les gros plans.`
+                : "Nécessite Cloudflare Workers AI (gratuit) ou une clé fal.ai (Réglages › IA et services)."
+            }
           />
         </div>
 

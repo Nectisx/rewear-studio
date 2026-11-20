@@ -188,13 +188,19 @@ function ServicesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
         />
         <Row
           ok={!!caps?.dewrinkle.available}
-          title={`Repassage IA et scènes réalistes${caps?.dewrinkle.model ? ` · ${caps.dewrinkle.model}` : ""}`}
+          title={`Repassage IA${caps?.dewrinkle.model ? ` · ${caps.dewrinkle.model}` : ""}`}
           detail={
             caps?.dewrinkle.available
-              ? "Retrait des plis (génératif, à valider photo par photo) et génération de décors réalistes réutilisables."
-              : "Indisponible : pas de repassage ; seuls les fonds sans IA (blanc, gris, tapis, parquet, béton) sont proposés."
+              ? `Retrait des plis (génératif, à valider photo par photo), ${caps.dewrinkle.paid ? "payant (fal.ai)" : "gratuit (Cloudflare Workers AI, environ 90 photos par jour)"}.`
+              : "Indisponible : reliez Cloudflare Workers AI (gratuit) ou une clé fal.ai. Sans repassage, les fonds sans IA restent proposés."
           }
-          envs={["FAL_KEY", "FAL_EDIT_ENDPOINT", "FAL_SCENE_ENDPOINT"]}
+          envs={["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "FAL_KEY", "DEWRINKLE_PROVIDER"]}
+        />
+        <Row
+          ok={!!caps?.scenes.available}
+          title={`Scènes réalistes${caps?.scenes.model ? ` · ${caps.scenes.model}` : ""}`}
+          detail={caps?.scenes.available ? "Génération de décors réalistes réutilisables (fal.ai, payant)." : "Indisponible sans clé fal.ai : seuls les fonds sans IA (blanc, gris, tapis, parquet, béton) sont proposés."}
+          envs={["FAL_KEY", "FAL_SCENE_ENDPOINT"]}
         />
         <Row
           ok={!!caps?.analysis.available}

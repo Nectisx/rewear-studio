@@ -3,7 +3,7 @@
 import { SettingsNav } from "../shell/sub-nav";
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { CheckCircle2, CircleSlash, Cpu, KeyRound, ShieldCheck, Smartphone, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { CheckCircle2, CircleSlash, Cpu, KeyRound, ShieldCheck, Shirt, Smartphone, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import type { AiSettingsInfo } from "@/lib/types";
 import { loadCapabilities, useStudio } from "@/lib/client/store";
@@ -22,7 +22,7 @@ async function call(method: "GET" | "PUT", body?: unknown): Promise<AiSettingsIn
   return j;
 }
 
-/** Réglages › IA et services : clés Claude et FAL saisies dans l'app (gardées sur le PC), test, téléphone, données. */
+/** Réglages › IA et services : clés Claude, Cloudflare et FAL saisies dans l'app (gardées sur le PC), test, téléphone, données. */
 export function AiSettings() {
   const storage = useStudio((s) => s.storage);
   const [info, setInfo] = useState<AiSettingsInfo | null>(null);
@@ -33,7 +33,7 @@ export function AiSettings() {
     call("GET").then(setInfo, (e: Error) => setError(e.message));
   }, []);
 
-  async function save(patch: Record<string, string | null>, ok: string) {
+  async function save(patch: Record<string, unknown>, ok: string) {
     try {
       setInfo(await call("PUT", patch));
       await loadCapabilities();
@@ -73,13 +73,14 @@ export function AiSettings() {
           testable
           onSave={save}
         />
+        <CloudflarePanel info={info?.cloudflare ?? null} onSave={save} />
         <KeyPanel
-          title="FAL (repassage et décors)"
+          title="FAL (repassage HD et décors, payant)"
           icon={<Wand2 className="size-4" />}
           info={info?.fal ?? null}
           field="falKey"
           placeholder="Clé FAL"
-          uses={["Repassage IA de la photo principale (retrait des plis, à valider).", "Décors réalistes générés et réutilisables."]}
+          uses={["Repassage IA en haute définition (2K), si vous le préférez à Cloudflare : ajoutez DEWRINKLE_PROVIDER=fal dans .env.local.", "Décors réalistes générés et réutilisables."]}
           cost="Payant à l'usage : quelques centimes par photo repassée. La clé sera vérifiée au premier repassage."
           models={info?.fal.configured ? `Modèle : ${info.fal.editModel}` : null}
           onSave={save}
@@ -135,7 +136,7 @@ function KeyPanel({
   cost: string;
   models: string | null;
   testable?: boolean;
-  onSave: (patch: Record<string, string | null>, ok: string) => Promise<boolean>;
+  onSave: (patch: Record<string, unknown>, ok: string) => Promise<boolean>;
 }) {
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
@@ -229,6 +230,143 @@ function KeyPanel({
       </div>
       {result && (
         <p className={clsx("mt-2 text-[12.5px]", result.ok ? "text-primary" : "text-amber-100")} role="status" data-testid={`test-${field}`}>
+          {result.message}
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+/** Cloudflare Workers AI : repassage IA gratuit (quota du jour), identifiant de compte + jeton. */
+function CloudflarePanel({ info, onSave }: { info: AiSettingsInfo["cloudflare"] | null; onSave: (patch: Record<string, unknown>, ok: string) => Promise<boolean> }) {
+  const [account, setAccount] = useState("");
+  const [token, setToken] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const on = !!info?.configured;
+  const ready = /^[0-9a-f]{32}$/i.test(account.trim()) && token.trim().length >= 8;
+  return (
+    <Panel
+      title="Cloudflare Workers AI (repassage gratuit)"
+      subtitle={on ? `Active · ${info?.source === "app" ? "enregistrée dans l'app" : "fichier .env.local"}${info?.active ? "" : " · fal.ai choisi à la place"}` : "Non configurée"}
+      options={
+        <span className={clsx("grid size-8 place-items-center rounded-lg", on ? "bg-primary/15 text-primary" : "bg-white/[0.06] text-fg-subtle")} aria-hidden>
+          <Shirt className="size-4" />
+        </span>
+      }
+      testId="key-cloudflare"
+    >
+      <ul className="grid gap-1 text-[12.5px] text-fg-muted">
+        {[
+          "Repassage IA (retrait des plis) avec FLUX.2 [klein], à comparer puis valider photo par photo.",
+          "Gratuit : environ 90 photos par jour, sans carte bancaire. Au-delà, Cloudflare refuse jusqu'au lendemain (1 h du matin) : rien n'est facturé.",
+          "Définition réduite : le modèle reçoit la photo en 512 px et la rend en 1024 px. Idéal pour la photo principale ; vérifiez logos et textes avant de valider.",
+        ].map((u) => (
+          <li key={u} className="flex gap-1.5">
+            <span className="mt-1.5 size-1 shrink-0 rounded-full bg-fg-subtle" aria-hidden />
+            {u}
+          </li>
+        ))}
+      </ul>
+      {!on && (
+        <ol className="mt-3 grid list-decimal gap-1 pl-5 text-[12.5px] text-fg-muted">
+          <li>Créez un compte gratuit sur dash.cloudflare.com.</li>
+          <li>Ouvrez la page « Workers AI », puis « Use REST API » : copiez l&apos;« Account ID ».</li>
+          <li>Sur la même page : « Create a Workers AI API Token », « Create API Token », puis « Copy API Token ».</li>
+          <li>Collez les deux ci-dessous.</li>
+        </ol>
+      )}
+      {on && (
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px]">
+          <span className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-2 py-1 font-mono text-fg-muted" data-testid="masked-cloudflare">
+            <KeyRound className="size-3.5" aria-hidden /> compte {info?.account} · jeton {info?.masked}
+          </span>
+          {info?.editModel && <span className="text-fg-subtle">Modèle : {info.editModel}</span>}
+        </p>
+      )}
+      <form
+        className="mt-3 grid gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setSaving(true);
+          const ok = await onSave({ cloudflare: { accountId: account.trim(), token: token.trim() } }, "Cloudflare relié : repassage IA gratuit actif.");
+          setSaving(false);
+          if (ok) {
+            setAccount("");
+            setToken("");
+            setResult(null);
+          }
+        }}
+      >
+        <label className="sr-only" htmlFor="k-cf-account">
+          Identifiant de compte Cloudflare
+        </label>
+        {/* pas de couple « texte + mot de passe » : Chrome y verrait un formulaire de connexion et le remplirait */}
+        <input
+          id="k-cf-account"
+          name="cf-account-id"
+          autoComplete="off"
+          data-1p-ignore
+          data-lpignore="true"
+          spellCheck={false}
+          value={account}
+          onChange={(e) => setAccount(e.target.value)}
+          placeholder={on ? "Autre identifiant de compte (32 caractères)" : "Account ID (32 caractères)"}
+          className="focus-ring h-10 min-w-0 rounded-md border border-white/10 bg-white/[0.03] px-3 font-mono text-[13px]"
+        />
+        <div className="flex flex-wrap gap-2">
+          <label className="sr-only" htmlFor="k-cf-token">
+            Jeton d&apos;API Workers AI
+          </label>
+          <input
+            id="k-cf-token"
+            name="cf-api-token"
+            type="text"
+            autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+            style={{ WebkitTextSecurity: token ? "disc" : "none" } as React.CSSProperties}
+            spellCheck={false}
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            placeholder="Jeton d'API Workers AI"
+            className="focus-ring h-10 min-w-0 flex-1 rounded-md border border-white/10 bg-white/[0.03] px-3 font-mono text-[13px]"
+          />
+          <Button type="submit" variant="primary" loading={saving} disabledReason={ready ? null : "Collez l'identifiant de compte (32 caractères) et le jeton."}>
+            Enregistrer
+          </Button>
+        </div>
+      </form>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {on && (
+          <Button
+            size="sm"
+            icon={<ShieldCheck className="size-3.5" />}
+            loading={testing}
+            onClick={async () => {
+              setTesting(true);
+              try {
+                const res = await fetch("/api/settings/ai/test?service=cloudflare", { method: "POST" });
+                setResult((await res.json()) as { ok: boolean; message: string });
+              } catch {
+                setResult({ ok: false, message: "Test impossible." });
+              } finally {
+                setTesting(false);
+              }
+            }}
+          >
+            Tester (gratuit)
+          </Button>
+        )}
+        {info?.savedInApp && (
+          <Button size="sm" variant="ghost" icon={<Trash2 className="size-3.5" />} onClick={() => void onSave({ cloudflare: null }, "Cloudflare retiré de l'app.")}>
+            Retirer Cloudflare
+          </Button>
+        )}
+      </div>
+      {result && (
+        <p className={clsx("mt-2 text-[12.5px]", result.ok ? "text-primary" : "text-amber-100")} role="status" data-testid="test-cloudflare">
           {result.message}
         </p>
       )}

@@ -173,7 +173,10 @@ function StudioView({ id }: { id: string }) {
             : ` IA (Photoroom, ${priced(n, "segment_photoroom")})`;
     costParts.push(`${n} détourage${s}${kind}`);
   }
-  if (progress.toDewrinkle) costParts.unshift(`${progress.toDewrinkle} repassage${progress.toDewrinkle > 1 ? "s" : ""} IA (fal.ai, ${priced(progress.toDewrinkle, "dewrinkle")})`);
+  if (progress.toDewrinkle)
+    costParts.unshift(
+      `${progress.toDewrinkle} repassage${progress.toDewrinkle > 1 ? "s" : ""} IA (${caps?.dewrinkle.provider === "cloudflare" ? `Cloudflare, gratuit${progress.toDewrinkle > 1 ? "s" : ""}` : `fal.ai, ${priced(progress.toDewrinkle, "dewrinkle")}`})`,
+    );
   if (progress.needsText) {
     if (!article.demo && caps?.analysis.available) costParts.push("1 analyse IA (Claude, payante)");
     costParts.push(!article.demo && caps?.writing.available ? "1 rédaction IA (Claude)" : "rédaction par règles");

@@ -1,9 +1,11 @@
 import { connection } from "next/server";
 import { storeGuard } from "@/lib/server/store/access";
 import { getConfig } from "@/lib/server/config";
+import { cfCheck } from "@/lib/server/segment/cloudflare";
 
 /**
  * Vérifie la clé Claude en listant les modèles (requête gratuite, aucun texte n'est généré).
+ * ?service=cloudflare : vérifie le compte et le jeton Cloudflare de la même façon (aucune image générée).
  * La clé FAL n'a pas de vérification gratuite : elle est contrôlée au premier repassage.
  */
 export async function POST(req: Request) {
@@ -11,6 +13,10 @@ export async function POST(req: Request) {
   const { blocked } = storeGuard(req, { localOnly: true });
   if (blocked) return blocked;
   const cfg = getConfig();
+  if (new URL(req.url).searchParams.get("service") === "cloudflare") {
+    if (!cfg.cloudflare) return Response.json({ ok: false, message: "Aucun compte Cloudflare enregistré." });
+    return Response.json(await cfCheck(cfg.cloudflare));
+  }
   if (!cfg.anthropic) return Response.json({ ok: false, message: "Aucune clé Claude enregistrée." });
   const base = (cfg.anthropic.baseURL ?? "https://api.anthropic.com").replace(/\/$/, "");
   try {

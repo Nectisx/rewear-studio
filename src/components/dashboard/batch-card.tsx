@@ -157,7 +157,13 @@ export function BatchCard() {
           disabled={!ironAvailable}
           onChange={(v) => setOpts((o) => ({ ...o, dewrinkleMain: v }))}
           label="Repassage IA de la photo principale"
-          hint={ironAvailable ? "Payant (fal.ai, environ 0,12 $ par article). Les autres photos ne sont pas repassées." : "Indisponible : ajoutez une clé fal.ai dans Réglages › IA et services."}
+          hint={
+            !ironAvailable
+              ? "Indisponible : reliez Cloudflare Workers AI (gratuit) ou une clé fal.ai dans Réglages › IA et services."
+              : caps?.dewrinkle.paid
+                ? "Payant (fal.ai, environ 0,12 $ par article). Les autres photos ne sont pas repassées."
+                : "Gratuit (Cloudflare, environ 90 photos par jour). Les autres photos ne sont pas repassées."
+          }
         />
         <Toggle
           checked={opts.write}

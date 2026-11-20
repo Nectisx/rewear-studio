@@ -118,8 +118,12 @@ export function estimateBatch(articles: Article[], opts: BatchOpts, caps: Capabi
     }
   }
   if (dewrinkle) {
-    lines.push(`${dewrinkle} repassage${dewrinkle > 1 ? "s" : ""} IA fal.ai (photo principale seulement)`);
-    add(dewrinkle, USAGE_LABELS.dewrinkle.unitUsd);
+    if (caps?.dewrinkle.provider === "cloudflare") {
+      lines.push(`${dewrinkle} repassage${dewrinkle > 1 ? "s" : ""} IA Cloudflare (gratuit${dewrinkle > 1 ? "s" : ""}, photo principale seulement${dewrinkle > 90 ? ", au-delà de ~90 par jour : la suite le lendemain" : ""})`);
+    } else {
+      lines.push(`${dewrinkle} repassage${dewrinkle > 1 ? "s" : ""} IA fal.ai (photo principale seulement)`);
+      add(dewrinkle, USAGE_LABELS.dewrinkle.unitUsd);
+    }
   }
   if (writings) {
     if (analyses) {
