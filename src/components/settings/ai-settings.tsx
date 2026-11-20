@@ -261,7 +261,8 @@ function CloudflarePanel({ info, onSave }: { info: AiSettingsInfo["cloudflare"] 
         {[
           "Repassage IA (retrait des plis) avec FLUX.2 [klein], à comparer puis valider photo par photo.",
           "Gratuit : environ 90 photos par jour, sans carte bancaire. Au-delà, Cloudflare refuse jusqu'au lendemain (1 h du matin) : rien n'est facturé.",
-          "Définition réduite : le modèle reçoit la photo en 512 px et la rend en 1024 px. Idéal pour la photo principale ; vérifiez logos et textes avant de valider.",
+          "Définition réduite : le modèle reçoit la photo en 512 px et la rend en 1024 px ; les couleurs du vêtement sont ensuite recalées sur la photo d'origine.",
+          "Le filtre de Cloudflare refuse les photos où un logo ou une marque est bien visible : repassez le dos ou les vêtements sans logo.",
         ].map((u) => (
           <li key={u} className="flex gap-1.5">
             <span className="mt-1.5 size-1 shrink-0 rounded-full bg-fg-subtle" aria-hidden />

@@ -8,6 +8,8 @@ import { fetchWithTimeout, ProviderError, sniffImage } from "../http";
  * Tarif relevé le 20 novembre 2026 : 5,37 neurones par tuile 512×512 en entrée, 26,05 par tuile en sortie.
  * Une photo 3:4 (entrée ≤ 512 px, sortie 768×1024) coûte environ 110 neurones : ~90 photos par jour gratuites.
  * Au-delà, Cloudflare refuse la requête (pas de facture sur l'offre gratuite) jusqu'à minuit UTC.
+ * Essai du 20 novembre 2026 : une face avec un grand logo (Reebok) est refusée par le filtre (code 3030) ;
+ * le dos du même t-shirt passe, mais le modèle peut ternir la couleur : le navigateur la recale ensuite (color-match.ts).
  */
 
 type CfCfg = { accountId: string; token: string; editModel: string };
@@ -35,6 +37,14 @@ function cfError(status: number, body: unknown): ProviderError {
   // allocation gratuite du jour épuisée : rien n'est facturé, elle revient à minuit UTC (1 h, heure de Paris en hiver)
   if (status === 429 || /neuron|daily|free allocation|quota|capacity/.test(text))
     return new ProviderError("Quota gratuit Cloudflare du jour atteint (environ 90 photos). Il revient à minuit UTC : réessayez demain, rien n'est facturé.", "provider_quota", 503, false);
+  // filtre automatique de Cloudflare (code 3030) : il bloque presque toujours les logos et marques bien visibles
+  if (errors.some((e) => e.code === 3030) || /flagged/.test(text))
+    return new ProviderError(
+      "Cloudflare a bloqué ce repassage : son filtre automatique refuse les photos où un logo ou une marque est bien visible. Repassez plutôt le dos ou une photo sans logo ; pour celle-ci, gardez la photo d'origine (ou fal.ai, payant).",
+      "provider_flagged",
+      502,
+      false,
+    );
   if (status >= 500) return new ProviderError(`${PROVIDER} est indisponible pour le moment.`, "provider_down", 503, true);
   const detail = errors[0]?.message ? ` (${errors[0].message.slice(0, 160)})` : "";
   return new ProviderError(`${PROVIDER} a refusé l'image${detail}.`, "provider_rejected", 502, false);

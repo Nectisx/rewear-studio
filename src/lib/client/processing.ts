@@ -14,6 +14,7 @@ import { deleteBlobs, getBlob, putBlob } from "./db";
 import { canvasToBlob, ctx2d, decodeBlob, makeCanvas } from "./image/canvas";
 import { estimateStraighten, maskFromSource, maskStats, maskToPngBlob, maskWarnings, simulateMask, type MaskData } from "./image/mask";
 import { forgetPhoto } from "./image/compose";
+import { matchGarmentColors } from "./image/color-match";
 import { pollJob, readError, StepError } from "./jobs";
 import { getArticle, getPhoto, loadCapabilities, photoUsesCutout, updatePhoto, useStudio } from "./store";
 import { sleep, uid } from "./util";
@@ -190,6 +191,17 @@ async function processPhoto(id: string, signal: AbortSignal) {
     const warn = maskWarnings(stats);
     if (stats.area < 0.005) throw new StepError("Aucun article détecté sur cette photo. Gardez la photo d'origine ou reprenez-la sur un fond uni.", false);
 
+    // repassage IA : le vêtement garde les couleurs de la photo d'origine (un modèle génératif peut les ternir)
+    if (wantGen && imageKey) {
+      setStep(id, "Repassage IA · couleurs d'origine");
+      try {
+        await keepOriginalColors(id, imageKey, source, mask, provider, signal);
+      } catch (e) {
+        if (signal.aborted) throw e;
+        // correction facultative : en cas d'échec, la comparaison avant validation reste le garde-fou
+      }
+    }
+
     const normalized = await maskToPngBlob(mask);
     const maskKey = uid("m_");
     await putBlob(maskKey, normalized);
@@ -323,6 +335,34 @@ async function dewrinkle(id: string, signal: AbortSignal): Promise<string> {
   await putBlob(key, await canvasToBlob(c, "image/jpeg", 0.94));
   updatePhoto(id, (p) => void (p.job = { ...p.job, pendingImageKey: key }));
   return key;
+}
+
+/**
+ * Ramène les couleurs du vêtement repassé à celles de la photo d'origine. Masque d'origine : celui d'une
+ * version non générative déjà faite, sinon un détourage local (gratuit) de l'originale. Jamais d'appel payant.
+ */
+async function keepOriginalColors(id: string, imageKey: string, generated: Blob, genMask: MaskData, provider: SegmentProvider, signal: AbortSignal) {
+  const photo = getPhoto(id)!;
+  const original = await getBlob(photo.workKey);
+  if (!original) return;
+  const prev = [...photo.versions].reverse().find((v) => !v.generative);
+  let origMask: MaskData | null = null;
+  if (prev) {
+    const b = await getBlob(prev.maskKey);
+    if (b) {
+      const s = await decodeBlob(b);
+      origMask = maskFromSource(s, photo.workWidth, photo.workHeight);
+      if (typeof ImageBitmap !== "undefined" && s instanceof ImageBitmap) s.close();
+    }
+  }
+  if (!origMask && provider === "local") {
+    const s = await decodeBlob(await remoteSegment(id, "local", original, signal));
+    origMask = maskFromSource(s, photo.workWidth, photo.workHeight);
+    if (typeof ImageBitmap !== "undefined" && s instanceof ImageBitmap) s.close();
+  }
+  if (!origMask) return;
+  const fixed = await matchGarmentColors(generated, genMask, original, origMask);
+  if (fixed) await putBlob(imageKey, fixed);
 }
 
 /** Étape 2 : détourage (masque seul) de l'image source (d'origine ou repassée). */

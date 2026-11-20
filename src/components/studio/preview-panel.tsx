@@ -431,7 +431,7 @@ function PhotoControls({
             dewrinkleReason ??
             (caps?.dewrinkle.paid
               ? "Modèle génératif : le vêtement est redessiné sans plis. Une image IA payante par photo. Résultat à comparer puis valider avant l'export ; taches et défauts doivent rester visibles."
-              : "Modèle génératif gratuit (Cloudflare, environ 90 photos par jour) : le vêtement est redessiné sans plis, en définition réduite. À comparer puis valider avant l'export ; taches et défauts doivent rester visibles.")
+              : "Modèle génératif gratuit (Cloudflare, environ 90 photos par jour) : le vêtement est redessiné sans plis, en définition réduite, couleurs recalées sur l'original. Les photos avec un logo bien visible sont refusées par Cloudflare. À comparer puis valider avant l'export ; taches et défauts doivent rester visibles.")
           }
         />
       </div>
