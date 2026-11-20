@@ -152,9 +152,9 @@ Un appareil du réseau qui n'est pas relié ne voit rien : ni stock, ni photos, 
 
 **Extension Chrome « REWEAR pour Vinted »** (dossier `extension/`, compte classique en mode assisté)
 - Installation : `chrome://extensions` › Mode développeur › « Charger l'extension non empaquetée » › dossier `extension/` ; puis jeton créé dans **Réglages › IA et services › Extension Chrome**, collé dans les réglages de l'extension.
-- Sur vinted.fr › Vendre : le panneau liste vos articles à poster ; « Remplir » dépose titre, description, prix et photos finales (préparées dans Vinted › Poster). Catégorie, marque, taille et état sont rappelés : vous les choisissez, puis vous cliquez vous-même sur « Ajouter ». « C'est publié » passe l'article « En ligne » dans REWEAR.
+- Sur vinted.fr › Vendre : le panneau liste vos articles à poster ; « Remplir » dépose titre, description, prix et photos finales (préparées toutes seules dès qu'un article passe « Prêt », ou dans Publier › « Préparer toutes les photos »). En mode remplissage, il choisit aussi dans les listes de Vinted ce que la fiche confirme : catégorie (par la recherche « Trouver une catégorie » ; s'il reste plusieurs sous-catégories possibles, la liste reste ouverte, choix encadrés, et « Remplir marque, taille, état… » termine après votre clic), marque, taille, état, couleur et matière. Seul un libellé identique est choisi ; un choix déjà fait sur la page n'est jamais changé ; le reste est rappelé avec un bouton « Copier ». Vous cliquez vous-même sur « Ajouter ». « C'est publié » passe l'article « En ligne » dans REWEAR.
 - Dans une conversation : « Proposer une réponse » lit le dernier message de l'acheteur et propose une réponse tirée de la fiche ; « Insérer » la place dans la zone de saisie, vous envoyez.
-- Elle ne clique jamais à votre place, n'appelle pas l'API de Vinted et ne lit pas vos cookies.
+- Elle ne clique jamais sur « Ajouter », « Sauvegarder » ni « Envoyer », n'appelle pas l'API de Vinted et ne lit pas vos cookies. En mode copier-coller, elle ne touche à aucun champ ni aucune liste.
 
 **Chiffres clés** (accueil)
 - Sur 7 jours, 30 jours ou depuis le début : chiffre d'affaires, marge brute, taux de vente, délai moyen avant vente, articles en ligne, stock immobilisé, marques qui se vendent le mieux.

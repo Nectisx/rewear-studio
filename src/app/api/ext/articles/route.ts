@@ -5,16 +5,19 @@ import { mappingOf, photosSignature, proDescription, proTitle } from "@/lib/vint
 import { photosOfArticle } from "@/lib/server/store/db";
 import type { Article, Photo } from "@/lib/types";
 import { suggestCategory } from "@/lib/listing/category";
+import { brandSuggestion } from "@/lib/listing/brands";
 
 const conf = (f: { status: string; value: string }) => (f.status === "confirmed" ? f.value.trim() : "");
 
-/** Ce qui se choisit à la main dans les listes de Vinted : le panneau le rappelle, avec un bouton « Copier ». */
+/** Ce qui se choisit dans les listes de Vinted : le panneau le choisit (mode remplissage) ou le rappelle avec un bouton « Copier ». */
 function hintsOf(a: Article) {
   const own = a.vinted?.category ?? null;
   return {
     // chemin complet tel qu'il apparaît dans le menu de Vinted (Hommes › Vêtements › Shorts › Shorts en jean)
     categorie: own ?? suggestCategory(a.fields.type.value, a.vinted?.rayon ?? null, a.fields.details.value) ?? "",
     categorieConfirmee: !!own && !!a.vinted?.categoryConfirmed,
+    // mot tapé dans « Trouver une catégorie » de Vinted pour retrouver le dernier niveau
+    type: a.fields.type.value.trim(),
     marque: conf(a.fields.marque),
     taille: conf(a.fields.taille),
     etat: conf(a.fields.etat),
@@ -65,6 +68,10 @@ export async function GET(req: Request) {
       if (a.status !== "pret") issues.push("article encore « À compléter » dans REWEAR");
       if (kept[0] && ["etiquette", "detail", "defaut", "logo"].includes(kept[0].role)) issues.push("la photo principale est un gros plan : mettez une vue d'ensemble en premier");
       if (kept.length > 0 && kept.every((p) => p.versions.length === 0 && !p.keepOriginalBackground)) issues.push("photos non retouchées (fond d'origine)");
+      // faute de frappe sur la marque : elle partirait telle quelle dans le titre et la description de Vinted
+      const brand = a.fields.marque.value.trim();
+      const known = brand ? brandSuggestion(brand) : null;
+      if (known) issues.push(`marque « ${brand} » : vouliez-vous dire « ${known} » ? Corrigez-la dans la fiche, puis régénérez le texte`);
       return {
         id: a.id,
         ref: a.stock?.ref ?? "",
@@ -73,7 +80,7 @@ export async function GET(req: Request) {
         title: proTitle(a),
         description: proDescription(a),
         price: a.pricing!.askingPrice,
-        // à choisir vous-même dans les listes de Vinted
+        // choisi par le panneau dans les listes de Vinted (valeurs confirmées seulement), sinon rappelé
         hints: hintsOf(a),
         photos: keys,
         photosStale: stale,

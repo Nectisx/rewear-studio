@@ -1,5 +1,6 @@
 // REWEAR pour Vinted : panneau d'assistance sur vinted.fr.
-// Il remplit les champs (titre, description, prix, photos) et prépare une réponse dans la zone de saisie.
+// Il remplit les champs (titre, description, prix, photos), choisit dans les listes de Vinted ce que la fiche confirme
+// (catégorie, marque, taille, état, couleur, matière) et prépare une réponse dans la zone de saisie.
 // Il ne clique jamais sur « Ajouter », « Sauvegarder » ni « Envoyer » : ces clics restent les vôtres.
 (() => {
   if (window.__rewearExt) return;
@@ -8,7 +9,7 @@
   // version de l'échange avec REWEAR (voir EXT_API_VERSION dans src/lib/server/ext.ts)
   const EXT_API = 2;
   // date à laquelle les repères des champs de Vinted (plus bas, « field ») ont été vérifiés sur vinted.fr
-  const SELECTORS_CHECKED = "13 novembre 2026";
+  const SELECTORS_CHECKED = "20 novembre 2026";
   const VERSION = (() => {
     try {
       return chrome.runtime.getManifest().version;
@@ -235,6 +236,172 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
 
   const priceText = (n) => String(n).replace(".", ",");
 
+  // --- listes de Vinted (catégorie, marque, taille, état, couleur, matière) ------------------------------
+  // Chaque liste est un champ input#<nom> ; un clic ouvre [data-testid="<repère>-content"] avec une ligne <li> par choix.
+  // Repères vérifiés sur vinted.fr à la date SELECTORS_CHECKED. Rien n'est choisi au hasard : seulement un libellé identique.
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitFor = async (fn, ms = 2500) => {
+    for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(100)) {
+      const v = fn();
+      if (v) return v;
+    }
+    return null;
+  };
+  const words = (t) =>
+    String(t)
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  const listInput = (id) => document.querySelector(`main input#${id}`) || document.getElementById(id);
+  const listBox = (input) => document.querySelector(`[data-testid="${(input.getAttribute("data-testid") || "").replace(/-input$/, "")}-content"]`);
+  // saisie dans la recherche d'une liste, sans « blur » (qui refermerait la liste)
+  function typeSearch(node, value) {
+    node.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(node, value);
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  const optionName = (li) => (li.innerText || "").split("\n")[0].trim();
+  const choose = (li) => (li.querySelector("label, input, button, [role=button]") || li.firstElementChild || li).click();
+  async function openList(input) {
+    if (!listBox(input)) input.click();
+    return waitFor(() => listBox(input));
+  }
+  async function closeList(input) {
+    await sleep(350);
+    if (listBox(input)) input.click();
+    await sleep(200);
+  }
+
+  /** Choisit « value » dans la liste « id » ; libellé identique, ou contenu entier dans la valeur (« Bleu marine » → « Marine » si seul). */
+  async function pickOption(id, value, withSearch) {
+    const input = listInput(id);
+    if (!input) return false;
+    const box = await openList(input);
+    if (!box) return false;
+    if (withSearch) {
+      const s = box.querySelector('input:not([type="radio"]):not([type="checkbox"])');
+      if (s) {
+        typeSearch(s, value);
+        await sleep(900);
+      }
+    }
+    const want = words(value);
+    const lis = [...(listBox(input) || box).querySelectorAll("li")];
+    let li = lis.find((l) => words(optionName(l)) === want);
+    if (!li && !withSearch) {
+      // « 100 % coton » → « Coton » ; plusieurs candidats : le plus long, et seulement s'il n'y a pas d'égalité
+      const inside = lis.filter((l) => {
+        const n = words(optionName(l));
+        return n.length >= 3 && ` ${want} `.includes(` ${n} `);
+      });
+      inside.sort((x, y) => words(optionName(y)).length - words(optionName(x)).length);
+      if (inside.length === 1 || (inside.length > 1 && words(optionName(inside[0])).length > words(optionName(inside[1])).length)) li = inside[0];
+    }
+    if (li) choose(li);
+    await closeList(input);
+    return !!li;
+  }
+
+  /**
+   * Catégorie : recherche de Vinted (« Trouver une catégorie ») avec le type de l'article, puis choix de la ligne
+   * dont le chemin correspond à celui de la fiche. S'il reste plusieurs possibilités, la liste reste ouverte, filtrée.
+   */
+  async function pickCategory(h) {
+    const input = listInput("category");
+    if (!input) return "absent";
+    const parts = String(h.categorie || "")
+      .split("›")
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (!parts.length) return "absent";
+    const box = await openList(input);
+    if (!box) return "absent";
+    const search = box.querySelector('input#catalog-search-input, input:not([type="radio"]):not([type="checkbox"])');
+    const leaf = parts[parts.length - 1];
+    const full = words(parts.join(" "));
+    const lines = () =>
+      [...(listBox(input) || box).querySelectorAll("li")].map((li) => {
+        const [name = "", path = ""] = (li.innerText || "").split("\n").map((x) => x.trim());
+        return { li, name, path: words(path.replace(/>/g, " ")), leaf: !!li.querySelector('input[type="radio"]') };
+      });
+    for (const term of [...new Set([h.type, leaf].filter(Boolean))]) {
+      if (!search) break;
+      typeSearch(search, term);
+      await sleep(900);
+      const all = lines();
+      // la catégorie exacte de la fiche (dernier niveau compris)
+      const exact = all.find((x) => x.leaf && words(`${x.path} ${x.name}`) === full);
+      // sinon, les choix finaux rangés sous le chemin de la fiche
+      const under = all.filter((x) => x.leaf && (x.path === full || x.path.startsWith(`${full} `)));
+      const hit = exact || (under.length === 1 ? under[0] : null);
+      if (hit) {
+        choose(hit.li);
+        await sleep(600);
+        return listInput("category").value ? "ok" : "open";
+      }
+      if (under.length > 1) {
+        // plusieurs sous-catégories possibles : seules celles de la fiche restent visibles, encadrées ; vous choisissez
+        for (const x of all) if (!under.includes(x)) x.li.style.display = "none";
+        for (const x of under) x.li.style.outline = "2px solid #0b6b58";
+        under[0].li.scrollIntoView({ block: "nearest" });
+        return "open";
+      }
+    }
+    return "open";
+  }
+
+  /** Remplit les listes de Vinted d'après la fiche ; ne change jamais un choix déjà fait sur la page. */
+  async function fillLists(h, report) {
+    const res = { chosen: [], left: [], categoryOpen: false, categoryDone: false };
+    const cat = listInput("category");
+    if (!cat) {
+      res.left.push("catégorie");
+      return res;
+    }
+    if (!cat.value) {
+      if (!h.categorie) {
+        res.left.push("catégorie");
+        return res;
+      }
+      report("Catégorie…");
+      const r = await pickCategory(h);
+      if (r !== "ok") {
+        res.left.push("catégorie");
+        res.categoryOpen = r === "open";
+        return res;
+      }
+      res.chosen.push("catégorie");
+    }
+    res.categoryDone = true;
+    // les autres listes n'apparaissent qu'une fois la catégorie choisie
+    await waitFor(() => listInput("condition") || listInput("brand"), 3000);
+    const wanted = [
+      ["brand", "marque", h.marque, true],
+      ["size", "taille", h.taille, false],
+      ["condition", "état", h.etat, false],
+      ["color", "couleur", h.couleur, false],
+      ["material", "matière", h.matiere, false],
+    ];
+    for (const [id, label, value, search] of wanted) {
+      if (!value) continue;
+      const input = listInput(id);
+      if (!input) {
+        // cette catégorie de Vinted ne demande pas ce champ (ex. pas de matière)
+        continue;
+      }
+      if (input.value) continue;
+      report(`${label.charAt(0).toUpperCase()}${label.slice(1)}…`);
+      // couleurs et matières : jusqu'à 2 valeurs (« Noir et blanc », « coton, élasthanne »)
+      const values = id === "color" || id === "material" ? String(value).split(/\s*(?:,|\/|\+|\bet\b)\s*/i).filter(Boolean).slice(0, 2) : [value];
+      let ok = false;
+      for (const v of values) ok = (await pickOption(id, v, search)) || ok;
+      (ok ? res.chosen : res.left).push(label);
+    }
+    return res;
+  }
+
   async function fill(article, report) {
     const done = [];
     const missing = [];
@@ -257,8 +424,17 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     else if (!input) missing.push("photos");
     else if (dropped || already > 0) photosKept = true; // un second dépôt les ajouterait en double
     else if (prefs.fillMode !== "copier") photos = await dropPhotos(article, report);
+    // listes de Vinted : seulement en mode remplissage (en copier-coller, chaque choix reste le vôtre)
+    let lists = null;
+    if (prefs.fillMode !== "copier") {
+      try {
+        lists = await fillLists(article.hints || {}, report);
+      } catch {
+        lists = { chosen: [], left: ["catégorie"], categoryOpen: false, categoryDone: false };
+      }
+    }
     remember({ id: article.id, ref: article.ref, at: Date.now(), taskId: article.taskId || null, oldUrl: article.oldUrl || null });
-    return { done, missing, photos, photosKept, already, copyMode: prefs.fillMode === "copier" };
+    return { done, missing, photos, photosKept, already, lists, copyMode: prefs.fillMode === "copier" };
   }
 
   // --- vue « Vendre » ------------------------------------------------------------------------------------
@@ -303,13 +479,38 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     const h = f.article.hints || {};
     const cat = String(h.categorie || "");
     const leaf = cat.split("›").pop().trim();
+    const chosen = new Set(f.lists ? f.lists.chosen : []);
     const hints = [
       ["Marque", h.marque],
       ["Taille", h.taille],
       ["État", h.etat],
       ["Couleur", h.couleur],
       ["Matière", h.matiere],
-    ].filter(([, v]) => v);
+    ].filter(([k, v]) => v && !chosen.has(k.toLowerCase()));
+    const catLeft = !chosen.has("catégorie") && !(f.lists && f.lists.categoryDone);
+    // après le choix de la catégorie à la main : les autres listes se remplissent d'un clic
+    const restButton = el("button", {
+      class: "b",
+      style: "margin-top:8px",
+      "data-rw": "fill-lists",
+      text: "Remplir marque, taille, état…",
+      title: "Après avoir choisi la catégorie dans Vinted",
+      on: {
+        click: async (e) => {
+          e.target.disabled = true;
+          e.target.textContent = "…";
+          try {
+            const r = await fillLists(h, (t) => (e.target.textContent = t));
+            const before = f.lists || { chosen: [], left: [] };
+            const all = [...new Set([...before.chosen, ...r.chosen, ...(listInput("category") && listInput("category").value ? ["catégorie"] : [])])];
+            state.filled = { ...f, lists: { chosen: all, left: r.left.filter((x) => !all.includes(x)), categoryOpen: r.categoryOpen, categoryDone: r.categoryDone } };
+          } catch (err) {
+            state.error = err.message;
+          }
+          render();
+        },
+      },
+    });
     const texts = f.copyMode
       ? el(
           "div",
@@ -356,13 +557,18 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       f.missing.length ? el("div", { class: "err", text: `Non rempli : ${f.missing.join(", ")}. Le bouton « Diagnostic » dit quel repère de Vinted n'est plus trouvé.` }) : null,
       f.article.issues && f.article.issues.length ? el("div", { class: "warn", "data-rw": "issues", text: `À vérifier avant d'ajouter : ${f.article.issues.join(" ; ")}.` }) : null,
       texts,
-      el("div", { class: "sub", style: "margin-top:6px", text: "À choisir vous-même dans les listes de Vinted :" }),
+      f.lists && f.lists.chosen.length ? el("div", { class: "ok", style: "margin-top:6px", "data-rw": "lists-chosen", text: `Choisi dans les listes de Vinted : ${f.lists.chosen.join(", ")}.` }) : null,
+      f.lists && f.lists.categoryOpen
+        ? el("div", { class: "warn", "data-rw": "category-open", text: "Plusieurs sous-catégories possibles : la liste de Vinted est ouverte, réduite à celles de la fiche. Choisissez la bonne, puis cliquez ci-dessous." })
+        : null,
+      catLeft || hints.length ? el("div", { class: "sub", style: "margin-top:6px", text: f.lists ? "À vérifier ou choisir vous-même :" : "À choisir vous-même dans les listes de Vinted :" }) : null,
       el(
         "ul",
         { class: "k" },
-        cat ? copyRow(`Catégorie${h.categorieConfirmee ? "" : " (proposée)"}`, cat, leaf || cat, "hint-category", leaf && leaf !== cat ? `Copier « ${leaf} »` : "Copier") : el("li", { class: "h", text: "Catégorie : à choisir dans Vinted" }),
+        !catLeft ? null : cat ? copyRow(`Catégorie${h.categorieConfirmee ? "" : " (proposée)"}`, cat, leaf || cat, "hint-category", leaf && leaf !== cat ? `Copier « ${leaf} »` : "Copier") : el("li", { class: "h", text: "Catégorie : à choisir dans Vinted" }),
         hints.map(([k, v]) => copyRow(k, v)),
       ),
+      f.lists && (catLeft || f.lists.left.length) ? restButton : null,
       f.article.taskId
         ? el("div", { class: "warn", "data-rw": "republish-reminder" }, "Republication : l'ancienne annonce doit être supprimée sur Vinted. ", f.article.oldUrl ? el("a", { href: f.article.oldUrl, target: "_blank", rel: "noopener", text: "Ouvrir l'ancienne annonce" }) : "Retrouvez-la dans « Mon dressing ».")
         : null,
@@ -475,7 +681,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
             });
             state.filled = { article: a, ...r };
             // tout est rempli : le panneau se replie pour dégager le formulaire et le bouton « Ajouter »
-            if (!r.copyMode && !r.missing.length && !r.photosKept && !a.taskId) open = false;
+            if (!r.copyMode && !r.missing.length && !r.photosKept && !a.taskId && r.lists && !r.lists.left.length) open = false;
           } catch (e) {
             state.error = e.message;
           }
@@ -746,6 +952,10 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       const input = field.photos();
       rows.push(["Champ titre", yes(field.title())], ["Champ description", yes(field.description())], ["Champ prix", yes(field.price())], ["Zone photos", yes(input)]);
       rows.push(["Photos déjà dans le formulaire", input ? String(formPhotos(input)) : "—"]);
+      rows.push(["Liste des catégories", yes(listInput("category"))]);
+      // les autres listes n'existent qu'après le choix de la catégorie
+      if (listInput("category") && listInput("category").value)
+        for (const [id, label] of [["brand", "Liste des marques"], ["size", "Liste des tailles"], ["condition", "Liste des états"], ["color", "Liste des couleurs"], ["material", "Liste des matières"]]) rows.push([label, listInput(id) ? "trouvée" : "absente pour cette catégorie"]);
     } else if (v === "messages") {
       const c = readConversation();
       rows.push(["Titre de la conversation", yes(document.querySelector(conv.hero))], ["Messages lus", String(c.count)], ["Vos messages reconnus", c.count ? `${c.mineCount} sur ${c.count}` : "—"]);

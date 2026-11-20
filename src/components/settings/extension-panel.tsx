@@ -55,8 +55,8 @@ export function ExtensionPanel({ local }: { local: boolean }) {
       <p className="flex items-start gap-2 text-[13px] text-fg-muted">
         <Puzzle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
         <span>
-          Sur vinted.fr, un panneau REWEAR remplit le titre, la description, le prix et les photos de l&apos;article choisi, et propose une réponse aux messages d&apos;après la fiche. Vous choisissez la catégorie
-          et vous cliquez vous-même sur « Ajouter » et « Envoyer ».
+          Sur vinted.fr, un panneau REWEAR remplit le titre, la description, le prix et les photos de l&apos;article choisi, choisit dans les listes de Vinted ce que la fiche confirme (catégorie,
+          marque, taille, état, couleur, matière) et propose une réponse aux messages d&apos;après la fiche. Vous vérifiez et vous cliquez vous-même sur « Ajouter » et « Envoyer ».
         </span>
       </p>
       {!local ? (

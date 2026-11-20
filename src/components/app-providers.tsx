@@ -8,6 +8,7 @@ import { resumeRemoteJobs } from "@/lib/client/processing";
 import { initPrefs } from "@/lib/client/prefs";
 import { useStudio } from "@/lib/client/store";
 import { useVintedPolling } from "@/lib/client/vinted";
+import { ExtPhotosSync } from "./ext-photos-sync";
 
 /** Pages légères du téléphone : elles n'ont pas besoin de charger tout le stock. */
 const LIGHT = ["/envoi", "/connexion"];
@@ -23,6 +24,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <Tooltip.Provider delayDuration={250}>
       <VintedSync />
+      <ExtPhotosSync />
       {children}
       <Toaster
         theme="dark"
