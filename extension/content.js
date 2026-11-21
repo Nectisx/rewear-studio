@@ -1394,6 +1394,24 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     const item = runCurrent();
     const here = driving();
     const verb = run.kind === "republier" ? "republier" : "retirer";
+    const start = async () => {
+      setDriving(true);
+      try {
+        await report("", "start");
+      } catch {
+        // départ noté à la prochaine étape
+      }
+      render();
+      void driveRun();
+    };
+    // onglet ouvert pour autre chose (publier un article, un message) : le lot tient sur une ligne
+    if (!here && !runState.error && (view() === "vendre" || view() === "messages"))
+      return el(
+        "div",
+        { class: "row", "data-rw": "run", style: "margin-bottom:8px;gap:6px" },
+        el("span", { class: "muted", text: `Lot en cours : ${done}/${total} ${run.kind === "republier" ? "republiée" : "retirée"}${done > 1 ? "s" : ""}` }),
+        el("button", { class: "l", "data-rw": "run-start", text: "Reprendre ici", title: "Faire avancer le lot dans cet onglet", on: { click: () => void start() } }),
+      );
     return el(
       "div",
       { class: "card", "data-rw": "run" },
@@ -1407,18 +1425,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
               style: "margin-top:8px",
               "data-rw": "run-start",
               text: "Démarrer le lot ici",
-              on: {
-                click: async () => {
-                  setDriving(true);
-                  try {
-                    await report("", "start");
-                  } catch {
-                    // départ noté à la prochaine étape
-                  }
-                  render();
-                  void driveRun();
-                },
-              },
+              on: { click: () => void start() },
             }),
           ]
         : [
