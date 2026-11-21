@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { articlePhotos, useStudio } from "@/lib/client/store";
 import { useVinted, useVintedPolling, vintedAction } from "@/lib/client/vinted";
 import { prepareVintedPhotos } from "@/lib/client/vinted-pro";
+import { dropTab, reserveTab, sendTab, vintedRunUrl } from "@/lib/client/open-vinted";
 import { stockOf } from "@/lib/stock";
 import type { Run, RunStep } from "@/lib/vinted/types";
 import { Button } from "../ui/button";
@@ -63,19 +64,21 @@ function ProgressCard({ run, onClose, now }: { run: Run; onClose: () => void; no
                 ? current
                   ? `${current.ref} · ${STEP[current.step].label}`
                   : "Dernière étape…"
-                : "Ouvrez vinted.fr : le panneau REWEAR (bouton « R ») propose « Démarrer le lot ici »."
+                : "Vinted s'ouvre dans un nouvel onglet et le lot démarre tout seul. Onglet fermé ? « Ouvrir Vinted »."
               : `${ok} fait${ok > 1 ? "s" : ""}${failed ? `, ${failed} en erreur` : ""}${cancelled ? `, ${cancelled} annulé${cancelled > 1 ? "s" : ""}` : ""}.`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {active && !run.startedAt && (
+          {active && current && (
+            // rouvre Vinted là où en est le lot ; l'extension reprend seule
             <a
-              href="https://www.vinted.fr/"
+              href={vintedRunUrl(current.step === "remplissage" || current.step === "a_ajouter" ? "https://www.vinted.fr/items/new" : current.oldUrl, run.id)}
               target="_blank"
               rel="noopener noreferrer"
               className="focus-ring inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-primary-dk"
+              data-testid="run-open-vinted"
             >
-              <ExternalLink className="size-4" aria-hidden /> Ouvrir Vinted
+              <ExternalLink className="size-4" aria-hidden /> {run.startedAt ? "Reprendre sur Vinted" : "Ouvrir Vinted"}
             </a>
           )}
           {!active && (
@@ -193,6 +196,8 @@ export function RepublishPage() {
   async function launch(kind: "republier" | "retirer") {
     const ids = chosen.filter((x) => x.l.url && (kind === "retirer" || !thumbOnly(x.a.id))).map((x) => x.a.id);
     if (!ids.length) return;
+    // onglet réservé dès le clic : Vinted s'y ouvre quand le lot est prêt, et l'extension le démarre seule
+    const tab = reserveTab();
     try {
       if (kind === "republier") {
         // les photos finales (fond, cadrage, sans métadonnées) que l'extension déposera dans le formulaire
@@ -202,11 +207,21 @@ export function RepublishPage() {
         }
       }
       setBusy("Création du lot…");
-      const r = (await vintedAction("run_start", { kind, articleIds: ids })) as { skipped?: string[] } | undefined;
+      const r = (await vintedAction("run_start", { kind, articleIds: ids })) as { skipped?: string[]; run?: Run | null } | undefined;
       setSel(new Set());
-      toast.success(`Lot prêt : ${ids.length} article${ids.length > 1 ? "s" : ""}.`, { description: "Cliquez « Ouvrir Vinted », puis « Démarrer le lot ici » dans le panneau REWEAR." });
+      const first = r?.run?.items[0];
+      const opened = !!(r?.run && first && sendTab(tab, vintedRunUrl(first.oldUrl, r.run.id)));
+      if (!opened) dropTab(tab);
+      toast.success(`C'est parti : ${ids.length} article${ids.length > 1 ? "s" : ""}.`, {
+        description: opened
+          ? kind === "republier"
+            ? "Vinted s'est ouvert : l'extension supprime, remplit, puis vous cliquez seulement « Ajouter »."
+            : "Vinted s'est ouvert : l'extension supprime les annonces une à une."
+          : "Le navigateur a bloqué l'onglet : cliquez « Ouvrir Vinted » ci-dessus.",
+      });
       if (r?.skipped?.length) toast.message("Certains articles ont été laissés de côté", { description: r.skipped.join(" ; ") });
     } catch (e) {
+      dropTab(tab);
       toast.error(e instanceof Error ? e.message : "Lancement impossible.");
     } finally {
       setBusy(null);
@@ -311,8 +326,8 @@ export function RepublishPage() {
         )}
       </section>
       <p className="mt-3 text-[12px] text-fg-subtle">
-        Sur vinted.fr, l&apos;extension supprime l&apos;ancienne annonce, remplit la nouvelle (photos, texte, prix, catégorie, marque, taille, état, couleur, matière), puis attend votre clic sur « Ajouter » avant
-        de passer à la suivante. Vinted interdit les robots : gardez un rythme raisonnable.
+        Un clic suffit : Vinted s&apos;ouvre, l&apos;extension supprime l&apos;ancienne annonce et remplit la nouvelle (photos, texte, prix, catégorie, marque, taille, état, couleur, matière). Vous
+        vérifiez et cliquez « Ajouter » ; elle passe ensuite seule à la suivante. Vinted interdit les robots : gardez un rythme raisonnable.
       </p>
     </PageBody>
   );

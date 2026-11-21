@@ -43,6 +43,7 @@ import { euros, lifecycleOf, parseEuros, stockOf } from "@/lib/stock";
 import { setAskingPrice } from "@/lib/client/vinted-info";
 import { useStudio } from "@/lib/client/store";
 import { copyText } from "@/lib/client/util";
+import { dropTab, reserveTab, sendTab, vintedFillUrl } from "@/lib/client/open-vinted";
 import { saveVintedSettings, useVinted, useVintedPolling, vintedAccount, vintedAction, VintedActionError } from "@/lib/client/vinted";
 import { loadOntology, prepareVintedPhotos, photosSignature, setProMapping, suggestMapping, useOntology } from "@/lib/client/vinted-pro";
 import { articlePhotos, missingReasons } from "@/lib/client/store";
@@ -79,6 +80,24 @@ const when = (t: number, now: number) => {
   if (m < 0 && m > -60) return `dans ${-m} min`;
   return new Date(t).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
+
+/**
+ * Publier en mode assisté, en un clic : l'onglet Vinted est réservé tout de suite, les photos finales sont préparées
+ * si besoin, la publication est notée, puis Vinted › Vendre s'ouvre et l'extension remplit le formulaire.
+ */
+async function openFilled(a: Article, photosReady: boolean, create = false) {
+  const tab = reserveTab();
+  try {
+    if (!photosReady) await prepareVintedPhotos(a.id);
+    if (create) await vintedAction("publish", { articleId: a.id });
+  } catch (e) {
+    dropTab(tab);
+    toast.error(e instanceof Error ? e.message : "Action impossible.");
+    return;
+  }
+  if (sendTab(tab, vintedFillUrl(a.id))) toast.success(`${stockOf(a).ref} : Vinted s'ouvre, le formulaire se remplit.`, { description: "Vérifiez, puis cliquez « Ajouter » : REWEAR le note tout seul." });
+  else toast.error("Le navigateur a bloqué l'onglet Vinted.", { description: "Autorisez les fenêtres pour REWEAR, puis cliquez « Ouvrir sur Vinted »." });
+}
 
 async function run(type: string, payload: Record<string, unknown> = {}, ok?: string) {
   try {
@@ -991,7 +1010,13 @@ function TaskCard({ task: t, state, articles }: { task: Task; state: VintedState
               </div>
             </div>
           )}
-          {(t.kind === "publier" || t.kind === "republier") && (
+          {t.kind === "publier" && t.articleId && articles[t.articleId] && state.settings.connector === "assiste" ? (
+            <div className="mt-2">
+              <Button size="sm" variant="secondary" icon={<Globe className="size-3.5" />} onClick={() => void openFilled(articles[t.articleId!], false)} data-testid="task-open-vinted">
+                Ouvrir sur Vinted (formulaire rempli)
+              </Button>
+            </div>
+          ) : (t.kind === "publier" || t.kind === "republier") && (
             <p className="mt-2 text-[12px] text-fg-muted" data-testid="task-extension-hint">
               Avec l&apos;extension REWEAR : ouvrez{" "}
               <a href="https://www.vinted.fr/items/new" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-fg">
@@ -1181,6 +1206,11 @@ function ListingRow({ article: a, state, planned, task }: { article: Article; st
         Republier
       </Button>
     )
+  ) : task && task.kind === "publier" && k === "assiste" ? (
+    // publication déjà demandée : un clic rouvre Vinted › Vendre, rempli par l'extension
+    <Button size="sm" variant="primary" icon={<Globe className="size-3.5" />} onClick={() => void openFilled(a, photosReady)}>
+      Ouvrir sur Vinted
+    </Button>
   ) : task ? (
     <Link href="/vinted" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-white hover:bg-primary-dk">
       <ListChecks className="size-3.5" aria-hidden /> Voir la tâche
@@ -1200,7 +1230,12 @@ function ListingRow({ article: a, state, planned, task }: { article: Article; st
       icon={<Globe className="size-3.5" />}
       aria-disabled={!!blocker || undefined}
       className={clsx(blocker && "cursor-not-allowed opacity-50")}
-      onClick={() => !blocker && void run("publish", { articleId: a.id }, "Publication lancée.")}
+      onClick={() => {
+        if (blocker) return;
+        // mode assisté : un clic suffit, Vinted s'ouvre sur « Vendre » avec le formulaire rempli par l'extension
+        if (k === "assiste") void openFilled(a, photosReady, true);
+        else void run("publish", { articleId: a.id }, "Publication lancée.");
+      }}
     >
       Publier
     </Button>

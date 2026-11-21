@@ -445,7 +445,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       }
     }
     // lot REWEAR : la fin est notée par le lot lui-même, pas par « C'est publié »
-    if (!opts.fromRun) remember({ id: article.id, ref: article.ref, at: Date.now(), taskId: article.taskId || null, oldUrl: article.oldUrl || null });
+    if (!opts.fromRun) remember({ id: article.id, ref: article.ref, title: article.title || "", at: Date.now(), taskId: article.taskId || null, oldUrl: article.oldUrl || null });
     return { done, missing, photos, photosKept, already, lists, copyMode: !writes };
   }
 
@@ -675,6 +675,24 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     );
   }
 
+  async function doFill(a) {
+    state.busy = a.taskId || a.id;
+    render();
+    try {
+      const r = await fill(a, (t) => {
+        const b = root.querySelector('[data-rw="progress"]');
+        if (b) b.textContent = t;
+      });
+      state.filled = { article: a, ...r };
+      // tout est rempli : le panneau se replie pour dégager le formulaire et le bouton « Ajouter »
+      if (!r.copyMode && !r.missing.length && !r.photosKept && !a.taskId && r.lists && !r.lists.left.length) open = false;
+    } catch (e) {
+      state.error = e.message;
+    }
+    state.busy = "";
+    render();
+  }
+
   function fillButton(a) {
     const again = dropped && dropped.id === a.id;
     const copyMode = prefs.fillMode === "copier";
@@ -682,25 +700,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       class: again ? "b g" : "b",
       text: state.busy === (a.taskId || a.id) ? "…" : copyMode ? "Copier-coller" : again ? "Remplir à nouveau" : "Remplir",
       disabled: !!state.busy,
-      on: {
-        click: async () => {
-          state.busy = a.taskId || a.id;
-          render();
-          try {
-            const r = await fill(a, (t) => {
-              const b = root.querySelector('[data-rw="progress"]');
-              if (b) b.textContent = t;
-            });
-            state.filled = { article: a, ...r };
-            // tout est rempli : le panneau se replie pour dégager le formulaire et le bouton « Ajouter »
-            if (!r.copyMode && !r.missing.length && !r.photosKept && !a.taskId && r.lists && !r.lists.left.length) open = false;
-          } catch (e) {
-            state.error = e.message;
-          }
-          state.busy = "";
-          render();
-        },
-      },
+      on: { click: () => void doFill(a) },
     });
   }
 
@@ -1305,6 +1305,17 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         render();
         return;
       }
+      if (item.step === "a_ajouter" && /^\/items\/new/.test(path) && !state.filled && item.article) {
+        // formulaire rouvert vide (onglet fermé, page rechargée) : on le remplit de nouveau
+        const t = await waitFor(() => field.title() && field.photos() && field.title(), 15000);
+        if (t && !t.value) {
+          const r = await fill(item.article, () => {}, { fromRun: true });
+          state.filled = { article: item.article, ...r };
+          open = !!(r.lists && r.lists.left.length) || r.missing.length > 0;
+          render();
+          return;
+        }
+      }
       if (item.step === "a_ajouter") {
         let newId = itemIdOf(path);
         let url = /^\/items\/\d+/.test(path) && newId && newId !== oldId && ownItem() ? location.href.split(/[?#]/)[0] : null;
@@ -1631,6 +1642,74 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     else if (runState.run && open) render();
   }, 5000);
 
+  // --- ouverture depuis REWEAR : un seul clic dans l'app ------------------------------------------------
+  // #rewear=run:<lot>  : le lot démarre dans cet onglet (le numéro du lot évite qu'un lien extérieur le lance)
+  // #rewear=fill:<id>  : le formulaire « Vendre » est rempli avec cet article
+  async function fromRewear() {
+    const m = /^#rewear=(run|fill):([\w-]{4,80})$/.exec(location.hash || "");
+    if (!m) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    const [, kind, id] = m;
+    if (kind === "run") {
+      // le lot peut être en cours de création côté REWEAR (photos à préparer) : on l'attend un peu
+      for (let n = 0; n < 40; n++) {
+        await loadRun();
+        if (runState.run && runState.run.id === id) break;
+        await sleep(1500);
+      }
+      if (!runState.run || runState.run.id !== id) return;
+      setDriving(true);
+      try {
+        await report("", "start");
+      } catch {
+        // départ noté à la prochaine étape
+      }
+      sync(false);
+      open = true;
+      render();
+      void driveRun();
+      return;
+    }
+    if (view() !== "vendre") return;
+    sync(false);
+    open = true;
+    render();
+    await loadArticles();
+    const a = (state.articles || []).find((x) => x.id === id);
+    if (!a) {
+      state.error = "Article introuvable dans REWEAR (déjà en ligne, ou pas encore « Prêt »).";
+      render();
+      return;
+    }
+    await waitFor(() => field.title() && field.photos(), 15000);
+    await doFill(a);
+  }
+  window.addEventListener("hashchange", () => void fromRewear());
+
+  // Vinted ouvre la nouvelle annonce juste après « Ajouter » : si c'est l'article rempli, REWEAR le note tout seul
+  let confirming = false;
+  async function autoConfirm() {
+    if (confirming || runState.run || view() !== "annonce" || !pendingLast() || !last.title || Date.now() - last.at > 3 * 3600_000) return;
+    confirming = true;
+    try {
+      await waitFor(() => ownItem() && document.querySelector("h1"), 8000);
+      const it = ownItem() ? readItem() : null;
+      if (!it || fold(it.title) !== fold(last.title)) return;
+      const was = last;
+      await send({ type: "published", articleId: was.id, url: location.href.split(/[?#]/)[0], taskId: was.taskId || undefined });
+      state.note = was.oldUrl ? `${was.ref} republié : noté dans REWEAR.` : `${was.ref} est en ligne : noté dans REWEAR.`;
+      remember(null);
+      state.filled = null;
+      open = true;
+      render();
+    } catch {
+      // REWEAR injoignable : la carte « C'est publié » reste proposée
+    } finally {
+      confirming = false;
+    }
+  }
+  setInterval(() => void autoConfirm(), 2500);
+
   const boot = () => {
     if (!document.body) return setTimeout(boot, 200);
     try {
@@ -1642,6 +1721,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         void loadRun().then(() => {
           sync(false);
           if (driving()) setTimeout(() => void driveRun(), 1500);
+          void fromRewear();
         });
       });
       chrome.storage.onChanged.addListener((ch, area) => {
