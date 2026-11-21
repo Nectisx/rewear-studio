@@ -1502,11 +1502,14 @@ function ConversationCard({ conv, state, articles }: { conv: Conversation; state
           .map((m) => (
             <li key={m.id} className={clsx("max-w-[85%] rounded-2xl px-3 py-2 text-[13px]", m.sender === "acheteur" ? "justify-self-start bg-white/[0.05]" : "justify-self-end bg-primary text-white")}>
               {m.text}
-              <span className={clsx("mt-0.5 block text-[10.5px]", m.sender === "acheteur" ? "text-fg-subtle" : "text-white/70")}>
-                {when(m.at, state.now)}
-                {m.origin === "auto" && " · réponse automatique"}
-                {m.status === "transmis" && " · hors fiche : à vous de répondre"}
-              </span>
+              {/* relevé sur Vinted : la page ne donne pas l'heure de chaque message, on n'en invente pas */}
+              {(!conv.vinted || m.origin === "auto" || m.status === "transmis") && (
+                <span className={clsx("mt-0.5 block text-[10.5px]", m.sender === "acheteur" ? "text-fg-subtle" : "text-white/70")}>
+                  {!conv.vinted && when(m.at, state.now)}
+                  {m.origin === "auto" && `${conv.vinted ? "" : " · "}réponse automatique`}
+                  {m.status === "transmis" && `${conv.vinted ? "" : " · "}hors fiche : à vous de répondre`}
+                </span>
+              )}
             </li>
           ))}
       </ol>
