@@ -18,10 +18,12 @@ export async function GET(req: Request) {
   const items = run.items.map((i) => {
     const a = run.kind === "republier" ? getArticle(i.articleId) : null;
     if (!a) return i;
-    const { keys, stale } = preparedPhotos(a);
+    const { keys, stale, kept } = preparedPhotos(a);
+    // seulement la miniature du dressing : l'extension relève d'abord les photos en grand sur l'annonce
+    const small = kept.length > 0 && kept.every((p) => Math.max(p.width, p.height) <= 500);
     return {
       ...i,
-      article: { id: a.id, ref: i.ref, title: i.title, description: proDescription(a), price: a.pricing?.askingPrice ?? 0, hints: hintsOf(a), photos: keys, photosStale: stale, issues: [] },
+      article: { id: a.id, ref: i.ref, title: i.title, description: proDescription(a), price: a.pricing?.askingPrice ?? 0, hints: hintsOf(a), photos: small ? [] : keys, photosStale: stale, photosSmall: small, issues: [] },
     };
   });
   return Response.json({ run: { ...run, items } }, { headers: { "Cache-Control": "no-store" } });

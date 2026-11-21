@@ -330,15 +330,18 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     const search = box.querySelector('input#catalog-search-input, input:not([type="radio"]):not([type="checkbox"])');
     const leaf = parts[parts.length - 1];
     const full = words(parts.join(" "));
+    // seulement les lignes de la liste (pas la ligne « Catégorie » du formulaire qui les contient)
     const lines = () =>
-      [...(listBox(input) || box).querySelectorAll("li")].map((li) => {
+      [...(listBox(input) || box).querySelectorAll("li")].filter((li) => !li.querySelector("li")).map((li) => {
         const [name = "", path = ""] = (li.innerText || "").split("\n").map((x) => x.trim());
         return { li, name, path: words(path.replace(/>/g, " ")), leaf: !!li.querySelector('input[type="radio"]') };
       });
     for (const term of [...new Set([h.type, leaf].filter(Boolean))]) {
       if (!search) break;
       typeSearch(search, term);
-      await sleep(900);
+      // Vinted met parfois plus d'une seconde à afficher les résultats : on attend celui cherché
+      await waitFor(() => lines().some((x) => x.leaf && words(x.name) === words(term)), 5000);
+      await sleep(300);
       const all = lines();
       // la catégorie exacte de la fiche (dernier niveau compris)
       const exact = all.find((x) => x.leaf && words(`${x.path} ${x.name}`) === full);
@@ -1272,6 +1275,32 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
           return;
         }
         await waitFor(() => document.querySelector('[data-testid="item-delete-button"], h1'), 10000);
+        // republication d'une annonce dont REWEAR n'a que la miniature : les photos en grand sont relevées ici,
+        // importées et préparées par REWEAR, AVANT toute suppression
+        if (runState.run.kind === "republier" && item.step === "attente" && (!item.article || !item.article.photos.length)) {
+          await waitFor(() => ownItem() && readItem() && readItem().photos.length, 10000);
+          const it = ownItem() ? readItem() : null;
+          if (it) {
+            await send({ type: "sync", body: { kind: "item", item: it } });
+            synced.item = sig(it);
+          }
+          let ready = false;
+          for (let n = 0; n < 60 && !ready; n++) {
+            const b = root.querySelector('[data-rw="run-step"]');
+            if (b) b.textContent = `${item.ref} · récupération des photos en grand par REWEAR… (${n * 2} s)`;
+            await sleep(2000);
+            await loadRun();
+            const cur = runCurrent();
+            if (!cur || cur.articleId !== item.articleId || !driving()) return;
+            ready = !!(cur.article && cur.article.photos.length);
+          }
+          if (!ready) {
+            setDriving(false);
+            runState.error = `${item.ref} : photos en grand pas encore prêtes (REWEAR doit rester ouvert sur le PC). Rien n'a été supprimé ; cliquez « Démarrer le lot ici » pour réessayer.`;
+            render();
+            return;
+          }
+        }
         // annonce déjà supprimée (rechargement en pleine suppression) : la page n'a plus de bouton
         if (item.step === "suppression" && !document.querySelector('[data-testid="item-delete-button"]')) {
           await report(item.articleId, "supprimee");

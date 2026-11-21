@@ -191,18 +191,19 @@ export function RepublishPage() {
     const ps = articlePhotos(articles[id], photos);
     return ps.length > 0 && ps.every((p) => Math.max(p.width, p.height) <= 500);
   };
-  const smallChosen = chosen.filter((x) => thumbOnly(x.a.id));
 
   async function launch(kind: "republier" | "retirer") {
-    const ids = chosen.filter((x) => x.l.url && (kind === "retirer" || !thumbOnly(x.a.id))).map((x) => x.a.id);
+    const ids = chosen.filter((x) => x.l.url).map((x) => x.a.id);
     if (!ids.length) return;
     // onglet réservé dès le clic : Vinted s'y ouvre quand le lot est prêt, et l'extension le démarre seule
     const tab = reserveTab();
     try {
       if (kind === "republier") {
         // les photos finales (fond, cadrage, sans métadonnées) que l'extension déposera dans le formulaire
-        for (const [n, id] of ids.entries()) {
-          setBusy(`Préparation des photos ${n + 1}/${ids.length}…`);
+        // miniature seulement : l'extension relèvera les photos en grand sur l'annonce, avant de la supprimer
+        const full = ids.filter((id) => !thumbOnly(id));
+        for (const [n, id] of full.entries()) {
+          setBusy(`Préparation des photos ${n + 1}/${full.length}…`);
           await prepareVintedPhotos(id);
         }
       }
@@ -258,9 +259,7 @@ export function RepublishPage() {
                     ? "Cochez au moins une annonce."
                     : !assisted
                       ? "Compte en mode assisté requis."
-                      : smallChosen.length === chosen.length
-                        ? "Photos en petite taille seulement : ouvrez d'abord ces annonces une fois sur vinted.fr."
-                        : null
+                      : null
               }
               onClick={() => void launch("republier")}
             >
@@ -315,7 +314,7 @@ export function RepublishPage() {
                         {st.views !== null ? ` · ${st.views} vue${(st.views ?? 0) > 1 ? "s" : ""}` : ""}
                         {st.favorites !== null ? ` · ${st.favorites} favori${(st.favorites ?? 0) > 1 ? "s" : ""}` : ""}
                         {noUrl ? " · adresse inconnue : ouvrez l'annonce une fois sur vinted.fr" : ""}
-                        {!noUrl && thumbOnly(a.id) ? " · photo en petite taille : ouvrez l'annonce une fois sur vinted.fr avant de la republier" : ""}
+                        {!noUrl && thumbOnly(a.id) ? " · photos en grand récupérées sur Vinted pendant le lot" : ""}
                       </span>
                     </span>
                   </label>

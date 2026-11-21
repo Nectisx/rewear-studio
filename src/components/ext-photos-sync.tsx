@@ -13,11 +13,15 @@ import type { Article, Photo } from "@/lib/types";
 let running = false;
 const failed = new Set<string>();
 
-/** Article « Prêt » dont l'extension n'a pas (ou plus) les photos finales. */
-function needsPhotos(a: Article, photos: Record<string, Photo>) {
-  if (a.demo || lifecycleOf(a) !== "pret" || stockOf(a).stage !== "atelier" || failed.has(a.id)) return false;
+/** Article « Prêt » (ou pris dans un lot de republication) dont l'extension n'a pas (ou plus) les photos finales. */
+function needsPhotos(a: Article, photos: Record<string, Photo>, inRun: Set<string>) {
+  if (a.demo || failed.has(a.id)) return false;
+  const running = inRun.has(a.id);
+  if (!running && (lifecycleOf(a) !== "pret" || stockOf(a).stage !== "atelier")) return false;
   const kept = articlePhotos(a, photos).filter((p) => p.includeInExport);
   if (!kept.length || kept.some((p) => p.job.status === "running" || p.job.status === "queued")) return false;
+  // lot : on attend les photos en grand de l'annonce (la miniature du dressing ne se republie pas)
+  if (running && kept.every((p) => Math.max(p.width, p.height) <= 500)) return false;
   const m = mappingOf(a);
   return m.photos.length === 0 || m.photosSig !== photosSignature(a, kept);
 }
@@ -31,10 +35,19 @@ export function ExtPhotosSync() {
   const assisted = useVinted((s) => !!s.state?.settings.account.linked && s.state.settings.connector !== "simulateur");
   const articles = useStudio((s) => s.articles);
   const photos = useStudio((s) => s.photos);
+  const run = useVinted((s) => s.state?.run ?? null);
+  const inRunKey =
+    run?.status === "en_cours" && run.kind === "republier"
+      ? run.items
+          .filter((i) => i.step === "attente" || i.step === "suppression")
+          .map((i) => i.articleId)
+          .join(",")
+      : "";
 
   useEffect(() => {
     if (!on || !assisted || running) return;
-    const next = Object.values(articles).find((a) => needsPhotos(a, photos));
+    const inRun = new Set(inRunKey ? inRunKey.split(",") : []);
+    const next = Object.values(articles).find((a) => needsPhotos(a, photos, inRun));
     if (!next) return;
     // petit délai : laisse finir une série de validations avant de rendre les photos
     const t = window.setTimeout(async () => {
@@ -55,7 +68,7 @@ export function ExtPhotosSync() {
       }
     }, 2000);
     return () => window.clearTimeout(t);
-  }, [on, assisted, articles, photos]);
+  }, [on, assisted, articles, photos, inRunKey]);
 
   return null;
 }

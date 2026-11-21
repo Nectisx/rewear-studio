@@ -138,6 +138,8 @@ async function importOne(rec: VintedImport, action: "creer" | "completer") {
 export function VintedImportSync() {
   const on = useStudio((s) => s.ready && s.storage?.mode === "pc");
   const assisted = useVinted((s) => !!s.state?.settings.account.linked && s.state.settings.connector === "assiste");
+  // pendant un lot, les photos en grand relevées par l'extension sont attendues : passage toutes les 4 s
+  const fast = useVinted((s) => s.state?.run?.status === "en_cours");
 
   useEffect(() => {
     if (!on || !assisted) return;
@@ -178,12 +180,12 @@ export function VintedImportSync() {
       }
     };
     void tick();
-    const t = window.setInterval(() => void tick(), EVERY);
+    const t = window.setInterval(() => void tick(), fast ? 4_000 : EVERY);
     return () => {
       alive = false;
       window.clearInterval(t);
     };
-  }, [on, assisted]);
+  }, [on, assisted, fast]);
 
   return null;
 }
