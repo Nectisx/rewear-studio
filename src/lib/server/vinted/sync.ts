@@ -1,6 +1,6 @@
 import "server-only";
 import type { Listing, Message, VintedImport } from "@/lib/vinted/types";
-import { clock, conversations, getArticle, imports, journal, listings, patchStock } from "./db";
+import { clock, conversations, getArticle, getSettings, imports, journal, listings, patchStock, saveSettings } from "./db";
 
 /**
  * Relevés de vinted.fr par l'extension (mode assisté) : votre dressing, la page d'une de vos annonces,
@@ -63,12 +63,29 @@ function mergeImport(raw: Record<string, unknown>, detailed: boolean, now: numbe
   return { rec, isNew: !prev };
 }
 
+/** Annonce en ligne de REWEAR qui correspond à ce relevé : par numéro, par adresse. */
+function listingOf(rec: VintedImport) {
+  return listings.get(`vl_${rec.itemId}`) ?? listings.active().find((l) => l.url === rec.url) ?? null;
+}
+
+/**
+ * Nouvelle annonce sur le dressing, inconnue de REWEAR : si un article a été republié (lot confirmé à la main,
+ * sans adresse) avec ce même titre, c'est elle. On la relie au lieu de créer un article en double.
+ */
+function adoptRepublished(rec: VintedImport): VintedImport {
+  if (rec.articleId) return rec;
+  const l = listings.active().find((x) => !x.url && x.title.trim() === rec.title.trim());
+  if (!l) return rec;
+  listings.put({ ...l, url: rec.url });
+  return { ...rec, articleId: l.articleId, importedLevel: "complet" };
+}
+
 /** Annonce déjà reliée à un article : vues, favoris, prix et vente suivent ce que montre Vinted. */
 function followListing(rec: VintedImport, now: number) {
   if (!rec.articleId) return;
   const a = getArticle(rec.articleId);
   if (!a) return;
-  const l = listings.get(`vl_${rec.itemId}`);
+  const l = listingOf(rec);
   if (l) {
     const sold = rec.status === "vendue" && l.status === "en_ligne";
     listings.put({ ...l, price: rec.price, views: rec.views ?? l.views, favorites: rec.favorites ?? l.favorites, status: sold ? "vendue" : l.status, endedAt: sold ? now : l.endedAt });
@@ -86,13 +103,25 @@ function followListing(rec: VintedImport, now: number) {
   );
 }
 
-export function syncCloset(items: unknown[]): SyncResult {
+/** Nom affiché du compte : votre pseudo Vinted, lu sur votre dressing (remplace le nom par défaut ou celui de la démo). */
+function adoptUsername(raw: unknown) {
+  const name = str(raw, 60);
+  if (!/^[\w.-]{2,60}$/.test(name)) return;
+  const s = getSettings();
+  const cur = s.account.name.trim();
+  if (cur && cur !== "Boutique de démonstration" && cur !== "Mon compte Vinted") return;
+  saveSettings({ ...s, account: { ...s.account, name } });
+}
+
+export function syncCloset(items: unknown[], username?: unknown): SyncResult {
   const now = clock();
+  adoptUsername(username);
   const r: SyncResult = { nouvelles: 0, misesAJour: 0 };
   for (const raw of items.slice(0, 300)) {
     if (!raw || typeof raw !== "object") continue;
     const m = mergeImport(raw as Record<string, unknown>, false, now);
     if (!m) continue;
+    if (m.isNew) m.rec = adoptRepublished(m.rec);
     imports.put(m.rec, now);
     followListing(m.rec, now);
     if (m.isNew) r.nouvelles++;
@@ -106,6 +135,7 @@ export function syncItem(item: unknown): SyncResult {
   if (!item || typeof item !== "object") return { nouvelles: 0, misesAJour: 0 };
   const m = mergeImport(item as Record<string, unknown>, true, now);
   if (!m) return { nouvelles: 0, misesAJour: 0 };
+  if (m.isNew) m.rec = adoptRepublished(m.rec);
   imports.put(m.rec, now);
   followListing(m.rec, now);
   return { nouvelles: m.isNew ? 1 : 0, misesAJour: m.isNew ? 0 : 1 };

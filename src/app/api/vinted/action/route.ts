@@ -4,7 +4,7 @@ import { advanceClock, clock, conversations, getArticle, getSettings, journal, l
 import { connectorFor } from "@/lib/server/vinted/connector";
 import { applyOfferDecision, confirmTask, handleBuyerMessage, handleOffer, markShipped, planPublication, publishNow, resetSimulation, schedulePublications, snapshot, tick } from "@/lib/server/vinted/engine";
 import { floorOf } from "@/lib/vinted/rules";
-import { cancelRun, RunError, startRun } from "@/lib/server/vinted/runs";
+import { advanceRun, cancelRun, RunError, startRun } from "@/lib/server/vinted/runs";
 
 const bad = (message: string, status = 400) => Response.json({ error: { code: "bad_request", message, retryable: false } }, { status });
 const str = (v: unknown, max = 2000) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -39,6 +39,8 @@ export async function POST(req: Request) {
         const id = str(b.articleId, 80);
         const l = id ? listings.ofArticle(id).find((x) => x.status === "en_ligne") : null;
         if (!id || !l) return bad("Aucune annonce en ligne pour cet article.");
+        // déjà demandé : pas de seconde tâche identique
+        if (tasks.all().some((t) => t.status === "a_faire" && t.articleId === id && (t.kind === "retirer" || t.kind === "republier"))) return bad("Une republication ou un retrait est déjà en attente pour cet article (Tâches Vinted).");
         const done = c.unpublish(l, now);
         // relire l'annonce : le connecteur a pu y noter un retrait à envoyer (API officielle)
         if (done) listings.put({ ...(listings.get(l.id) ?? l), status: "retiree", endedAt: now });
@@ -72,10 +74,23 @@ export async function POST(req: Request) {
         cancelRun(now);
         break;
       }
+      case "run_item": {
+        // article bloqué dans un lot : « C'est publié » (Ajouter cliqué, nouvelle annonce non détectée) ou « Passer »
+        const id = str(b.articleId, 80) ?? "";
+        try {
+          if (b.step === "fait") advanceRun(id, "fait", { url: typeof b.url === "string" ? b.url : undefined, manual: true }, now);
+          else advanceRun(id, "erreur", { error: "passé par vous" }, now);
+        } catch (e) {
+          if (e instanceof RunError) return bad(e.message);
+          throw e;
+        }
+        break;
+      }
       case "republish": {
         const id = str(b.articleId, 80);
         const l = id ? listings.ofArticle(id).find((x) => x.status === "en_ligne") : null;
         if (!id || !l) return bad("Aucune annonce en ligne pour cet article.");
+        if (tasks.all().some((t) => t.status === "a_faire" && t.articleId === id && (t.kind === "retirer" || t.kind === "republier"))) return bad("Une republication ou un retrait est déjà en attente pour cet article (Tâches Vinted).");
         const round = listings.ofArticle(id).length;
         c.unpublish(l, now);
         publishNow(id, "vous", now, l.id, round);

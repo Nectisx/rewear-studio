@@ -253,16 +253,18 @@ function AccountBanner({ state }: { state: VintedState }) {
   const month = state.orders.filter((o) => state.now - o.at < 30 * 86_400_000);
   const views = state.listings.filter((l) => l.status === "en_ligne").reduce((n, l) => n + l.views, 0);
   const c = state.settings.connector;
+  // le nom de la boutique de démonstration ne suit pas un vrai compte (comme dans la barre latérale)
+  const accountName = a.name && !(a.name === "Boutique de démonstration" && c !== "simulateur") ? a.name : "Mon compte Vinted";
   return (
     <section className="card mb-4 overflow-hidden" aria-label="Compte Vinted relié" data-testid="account-banner">
       <div className="h-16 bg-gradient-to-r from-primary/30 via-primary/10 to-transparent" aria-hidden />
       <div className="-mt-8 flex flex-wrap items-end justify-between gap-4 px-4 pb-4">
         <div className="flex min-w-0 items-end gap-3">
           <span className="grid size-16 shrink-0 place-items-center rounded-full border-4 border-ink-850 bg-primary text-2xl font-semibold text-white" aria-hidden>
-            {(a.name || "V").slice(0, 1).toUpperCase()}
+            {accountName.slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0 pb-1">
-            <p className="truncate text-base font-semibold text-white">{a.name || "Mon compte Vinted"}</p>
+            <p className="truncate text-base font-semibold text-white">{accountName}</p>
             <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-fg-subtle">
               <span className="inline-flex items-center gap-1">
                 {c === "simulateur" ? <FlaskConical className="size-3.5" aria-hidden /> : c === "officiel" ? <ShieldCheck className="size-3.5 text-primary" aria-hidden /> : <Store className="size-3.5" aria-hidden />}
@@ -905,13 +907,25 @@ function Empty({ children }: { children: React.ReactNode }) {
 
 function TodoTab({ state, articles, unread }: { state: VintedState; articles: Record<string, Article>; unread: number }) {
   // les colis à envoyer d'abord (délai Vinted), puis les plus anciennes
-  const tasks = state.tasks.filter((t) => t.status === "a_faire").sort((x, y) => Number(y.kind === "expedier") - Number(x.kind === "expedier") || x.at - y.at);
+  const tasks = state.tasks.filter((t) => t.status === "a_faire" && !t.payload.run).sort((x, y) => Number(y.kind === "expedier") - Number(x.kind === "expedier") || x.at - y.at);
   const pendingMsgs = state.conversations.filter((c) => c.messages.some((m) => m.status === "a_valider" || m.status === "transmis"));
   const pendingOffers = state.offers.filter((o) => o.status === "en_attente");
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="grid content-start gap-4">
-        {!tasks.length && !pendingMsgs.length && !pendingOffers.length && <Empty>Rien à faire pour le moment.</Empty>}
+        {state.run?.status === "en_cours" && (
+          <Link href="/vinted/republier" className="card flex items-center justify-between gap-3 p-4 hover:bg-white/[0.03]" data-testid="run-link">
+            <span className="text-[13.5px]">
+              <strong className="font-medium">{state.run.kind === "republier" ? "Republication" : "Retrait"} en cours</strong>
+              <span className="text-fg-muted">
+                {" "}
+                · {state.run.items.filter((i) => i.step === "fait").length}/{state.run.items.length} · suivez-le sur la page Republier
+              </span>
+            </span>
+            <RotateCcw className="size-4 text-primary" aria-hidden />
+          </Link>
+        )}
+        {!tasks.length && !pendingMsgs.length && !pendingOffers.length && state.run?.status !== "en_cours" && <Empty>Rien à faire pour le moment.</Empty>}
         {tasks.filter((t) => t.kind === "expedier").map((t) => (
           <TaskCard key={t.id} task={t} state={state} articles={articles} />
         ))}
@@ -1052,13 +1066,14 @@ function ListingsTab({ state, articles }: { state: VintedState; articles: Record
   const byRef = (x: Article, y: Article) => stockOf(x).ref.localeCompare(stockOf(y).ref, "fr", { numeric: true });
   const mine = Object.values(articles).filter((a) => !a.demo);
   const plannedOf = (a: Article) => state.planning.find((p) => p.articleId === a.id && p.status === "prevu");
-  const taskOf = (a: Article) => state.tasks.find((t) => t.articleId === a.id && t.status === "a_faire" && (t.kind === "publier" || t.kind === "republier"));
+  const taskOf = (a: Article) => state.tasks.find((t) => t.articleId === a.id && t.status === "a_faire" && !t.payload.run && (t.kind === "publier" || t.kind === "republier"));
   const groups: Record<PostView, Article[]> = {
     "a-poster": mine
       .filter((a) => stockOf(a).stage === "atelier" && !plannedOf(a) && !taskOf(a))
       .sort((x, y) => Number(lifecycleOf(y) === "pret") - Number(lifecycleOf(x) === "pret") || byRef(x, y)),
-    programmes: mine.filter((a) => (stockOf(a).stage === "atelier" || stockOf(a).stage === "en_ligne") && (plannedOf(a) || taskOf(a))).sort(byRef),
-    "en-ligne": mine.filter((a) => stockOf(a).stage === "en_ligne" && !plannedOf(a) && !taskOf(a)).sort(byRef),
+    // une annonce déjà en ligne reste dans « En ligne » même si une republication est à faire
+    programmes: mine.filter((a) => (stockOf(a).stage === "atelier" && (plannedOf(a) || taskOf(a))) || (stockOf(a).stage === "en_ligne" && plannedOf(a))).sort(byRef),
+    "en-ligne": mine.filter((a) => stockOf(a).stage === "en_ligne" && !plannedOf(a)).sort(byRef),
   };
   const list = groups[view];
   const ready = groups["a-poster"].filter((a) => publishBlocker(a) === null);
@@ -1145,10 +1160,27 @@ function ListingRow({ article: a, state, planned, task }: { article: Article; st
   const kept = photos.filter((p) => p.includeInExport);
   const photosReady = m.photos.length > 0 && m.photosSig === photosSignature(a, kept);
 
-  const primary = l ? (
-    <Button size="sm" variant="primary" icon={<RotateCcw className="size-3.5" />} onClick={() => void run("republish", { articleId: a.id }, "Republication lancée.")}>
-      Republier
-    </Button>
+  // article pris dans un lot (republication / retrait) encore en cours
+  const inRun = state.run?.status === "en_cours" ? state.run.items.find((i) => i.articleId === a.id && i.step !== "fait" && i.step !== "erreur" && i.step !== "annule") : undefined;
+
+  const primary = inRun ? (
+    <Link href="/vinted/republier" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-white hover:bg-primary-dk">
+      <RotateCcw className="size-3.5" aria-hidden /> Suivre le lot
+    </Link>
+  ) : l ? (
+    k === "assiste" ? (
+      // mode assisté : republication à l'identique par l'extension, depuis la page Republier (article déjà coché)
+      <Link
+        href={`/vinted/republier?sel=${encodeURIComponent(a.id)}`}
+        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-white hover:bg-primary-dk"
+      >
+        <RotateCcw className="size-3.5" aria-hidden /> Republier
+      </Link>
+    ) : (
+      <Button size="sm" variant="primary" icon={<RotateCcw className="size-3.5" />} onClick={() => void run("republish", { articleId: a.id }, "Republication lancée.")}>
+        Republier
+      </Button>
+    )
   ) : task ? (
     <Link href="/vinted" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-white hover:bg-primary-dk">
       <ListChecks className="size-3.5" aria-hidden /> Voir la tâche
@@ -1189,10 +1221,14 @@ function ListingRow({ article: a, state, planned, task }: { article: Article; st
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-fg-muted">
             <LifecycleBadge value={lifecycleOf(a)} className="h-5 px-2 text-[10.5px]" />
             {l && <RemoteBadge l={l} />}
-            {l && `${l.views} vues · ${l.favorites} favoris · publiée ${when(l.publishedAt, state.now)}${rounds > 1 ? ` · ${rounds - 1} republication${rounds > 2 ? "s" : ""}` : ""}`}
-            {planned && `${planned.kind === "publier" ? "Publication" : "Republication"} prévue ${when(planned.dueAt, state.now)}`}
-            {task && "Tâche à faire sur vinted.fr"}
-            {!l && s.stage === "en_ligne" && "En ligne (hors app)"}
+            {l && <span>{`${l.views} vues · ${l.favorites} favoris · publiée ${when(l.publishedAt, state.now)}${rounds > 1 ? ` · ${rounds - 1} republication${rounds > 2 ? "s" : ""}` : ""}`}</span>}
+            {planned && <span>{`${planned.kind === "publier" ? "Publication" : "Republication"} prévue ${when(planned.dueAt, state.now)}`}</span>}
+            {inRun ? (
+              <span className="text-primary">{state.run?.kind === "retirer" ? "Retrait en cours" : "Republication en cours"}</span>
+            ) : (
+              task && <span>· tâche à faire sur vinted.fr</span>
+            )}
+            {!l && !inRun && s.stage === "en_ligne" && <span>En ligne (hors app)</span>}
             {atelier && k === "assiste" && <span>{photosReady ? `${m.photos.length} photos prêtes pour l'extension` : m.photos.length ? "photos à préparer de nouveau" : "photos à préparer"}</span>}
           </p>
         </div>
@@ -1251,7 +1287,14 @@ function RowMenu({ article: a, state, planned, listed, canSchedule, onSchedule }
               <X className="size-3.5" aria-hidden /> Annuler la programmation
             </DropdownMenu.Item>
           )}
-          {listed && (
+          {listed && assisted && (
+            <DropdownMenu.Item className={item} asChild>
+              <Link href={`/vinted/republier?sel=${encodeURIComponent(a.id)}`}>
+                <X className="size-3.5" aria-hidden /> Retirer l&apos;annonce…
+              </Link>
+            </DropdownMenu.Item>
+          )}
+          {listed && !assisted && (
             <DropdownMenu.Item className={item} onSelect={() => void run("unpublish", { articleId: a.id }, "Annonce retirée.")}>
               <X className="size-3.5" aria-hidden /> Retirer l&apos;annonce
             </DropdownMenu.Item>

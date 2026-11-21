@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { CheckCircle2, CircleDashed, ExternalLink, LoaderCircle, MousePointerClick, RefreshCw, Square, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
@@ -29,9 +29,19 @@ const STEP: Record<RunStep, { label: string; tone: "wait" | "run" | "you" | "ok"
   annule: { label: "Annulé", tone: "wait" },
 };
 
+/** Article bloqué : « C'est publié » (vous avez cliqué « Ajouter », la nouvelle annonce n'a pas été reconnue) ou « Passer ». */
+async function itemAction(articleId: string, step: "fait" | "passer") {
+  try {
+    await vintedAction("run_item", { articleId, step });
+    toast.success(step === "fait" ? "Noté : republié. La nouvelle annonce sera reliée à la prochaine ouverture du dressing." : "Article passé.");
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : "Action impossible.");
+  }
+}
+
 const days = (t: number | null, now: number) => (t && now ? Math.max(0, Math.floor((now - t) / 86_400_000)) : null);
 
-function ProgressCard({ run, onClose }: { run: Run; onClose: () => void }) {
+function ProgressCard({ run, onClose, now }: { run: Run; onClose: () => void; now: number }) {
   const done = run.items.filter((i) => i.step === "fait" || i.step === "erreur" || i.step === "annule").length;
   const total = run.items.length;
   const pct = Math.round((done / Math.max(1, total)) * 100);
@@ -103,7 +113,7 @@ function ProgressCard({ run, onClose }: { run: Run; onClose: () => void }) {
               </span>
               <span className="min-w-0">
                 <span className="font-medium">{i.ref}</span> <span className="text-fg-muted">· {i.title}</span>
-                <span className={clsx("block text-[12px]", s.tone === "you" ? "text-sky-100" : s.tone === "ko" ? "text-amber-100" : "text-fg-subtle")}>
+                <span className={clsx("block text-[12px]", s.tone === "you" ? "text-sky-100" : s.tone === "ko" ? "text-amber-100" : "text-fg-subtle")} data-testid={`run-step-${i.ref}`}>
                   {s.label}
                   {i.error ? ` : ${i.error}` : ""}
                   {i.newUrl && (
@@ -115,6 +125,23 @@ function ProgressCard({ run, onClose }: { run: Run; onClose: () => void }) {
                     </>
                   )}
                 </span>
+                {active && run.kind === "republier" && (i.step === "a_ajouter" || i.step === "remplissage") && (
+                  <span className="mt-1 flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="ghost" icon={<CheckCircle2 className="size-3.5" />} onClick={() => void itemAction(i.articleId, "fait")}>
+                      C&apos;est publié
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => void itemAction(i.articleId, "passer")}>
+                      Passer
+                    </Button>
+                  </span>
+                )}
+                {active && (i.step === "attente" || i.step === "suppression") && run.startedAt && now - i.at > 120_000 && (
+                  <span className="mt-1 flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="ghost" onClick={() => void itemAction(i.articleId, "passer")}>
+                      Passer
+                    </Button>
+                  </span>
+                )}
               </span>
             </li>
           );
@@ -136,6 +163,12 @@ export function RepublishPage() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [closed, setClosed] = useState<string | null>(null);
+  // arrivée depuis Publier ou Stock : l'article est déjà coché
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("sel");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sélection lue dans l'adresse après l'hydratation
+    if (id) setSel(new Set([id]));
+  }, []);
   const now = state?.now ?? 0;
 
   const online = useMemo(() => {
@@ -189,7 +222,7 @@ export function RepublishPage() {
         </Notice>
       )}
       {/* un lot terminé reste affiché une heure, ou jusqu'à « Fermer » */}
-      {run && (active || (closed !== run.id && !!run.endedAt && now - run.endedAt < 3_600_000)) && <ProgressCard run={run} onClose={() => setClosed(run.id)} />}
+      {run && (active || (closed !== run.id && !!run.endedAt && now - run.endedAt < 3_600_000)) && <ProgressCard run={run} now={now} onClose={() => setClosed(run.id)} />}
 
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3">

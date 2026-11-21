@@ -57,6 +57,8 @@ export function startRun(kind: Run["kind"], articleIds: string[], now = clock())
       status: "a_faire" as const,
     };
     tasks.put(task);
+    // une republication ou un retrait demandé avant (bouton isolé) est remplacé par ce lot
+    for (const old of tasks.all()) if (old.status === "a_faire" && old.articleId === id && old.id !== task.id && (old.kind === "republier" || old.kind === "retirer")) tasks.put({ ...old, status: "annule" });
     items.push({ articleId: id, ref, title: l.title || proTitle(a), oldUrl: l.url, listingId: l.id, taskId: task.id, step: "attente", error: null, newUrl: null, at: now });
   }
   if (!items.length) throw new RunError(skipped.length ? `Rien à faire. ${skipped.join(" ; ")}.` : "Aucun article sélectionné.");
@@ -100,7 +102,12 @@ function retireOld(item: RunItem, now: number) {
 }
 
 /** L'extension signale où elle en est pour un article du lot. */
-export function advanceRun(articleId: string, step: "start" | "suppression" | "supprimee" | "remplissage" | "a_ajouter" | "fait" | "erreur", extra: { url?: string; error?: string }, now = clock()): Run {
+export function advanceRun(
+  articleId: string,
+  step: "start" | "suppression" | "supprimee" | "remplissage" | "a_ajouter" | "fait" | "erreur",
+  extra: { url?: string; error?: string; manual?: boolean },
+  now = clock(),
+): Run {
   const run = currentRun();
   if (!run) throw new RunError("Aucun lot en cours.");
   if (step === "start") {
@@ -127,14 +134,16 @@ export function advanceRun(articleId: string, step: "start" | "suppression" | "s
       journal(now, "vous", "Retiré de Vinted", articleId, `${item.ref} : annonce supprimée sur vinted.fr (lot).`);
     } else item.step = "remplissage";
   } else if (step === "fait") {
-    const newId = extra.url ? ITEM_ID.exec(extra.url)?.[1] : null;
-    if (run.kind !== "republier" || !newId) throw new RunError("Adresse de la nouvelle annonce manquante.");
-    const url = `https://www.vinted.fr/items/${newId}`;
+    const newId = extra.url ? (ITEM_ID.exec(extra.url)?.[1] ?? null) : null;
+    if (run.kind !== "republier") throw new RunError("Ce lot ne republie pas.");
+    // confirmé à la main sans adresse : la nouvelle annonce sera reliée à l'ouverture du dressing (même titre)
+    if (!newId && !extra.manual) throw new RunError("Adresse de la nouvelle annonce manquante.");
+    const url = newId ? `https://www.vinted.fr/items/${newId}` : null;
     retireOld(item, now);
     const a = getArticle(articleId);
     const p = (task?.payload ?? {}) as { title?: string; price?: number; photoOrder?: string[] };
     listings.put({
-      id: `vl_${newId}`,
+      id: newId ? `vl_${newId}` : vid("man"),
       articleId,
       status: "en_ligne",
       title: p.title ?? item.title,
@@ -151,7 +160,7 @@ export function advanceRun(articleId: string, step: "start" | "suppression" | "s
     // la nouvelle annonce est déjà reliée à cet article : le dressing ne la réimportera pas
     const oldId = ITEM_ID.exec(item.oldUrl)?.[1];
     const prev = oldId ? imports.get(oldId) : null;
-    const rec: VintedImport = {
+    const rec: VintedImport | null = newId && url ? {
       itemId: newId,
       url,
       title: p.title ?? item.title,
@@ -172,13 +181,13 @@ export function advanceRun(articleId: string, step: "start" | "suppression" | "s
       detailedAt: now,
       articleId,
       importedLevel: "complet",
-    };
-    imports.put(rec, now);
+    } : null;
+    if (rec) imports.put(rec, now);
     if (a?.stock?.stage !== "en_ligne") patchStock(articleId, { stage: "en_ligne", listedAt: a?.stock?.listedAt ?? now }, now);
     if (task) tasks.put({ ...task, status: "fait" });
     item.step = "fait";
     item.newUrl = url;
-    journal(now, "vous", "Republié sur Vinted", articleId, `${item.ref} : nouvelle annonce ${url} (lot).`);
+    journal(now, "vous", "Republié sur Vinted", articleId, `${item.ref} : ${url ? `nouvelle annonce ${url}` : "publiée (confirmé par vous)"} (lot).`);
   } else item.step = step;
   finish(run, now);
   runs.put(run);

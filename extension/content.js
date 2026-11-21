@@ -1090,7 +1090,8 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       if (v === "dressing" && ownCloset()) {
         const fresh = readCloset().filter((i) => synced.closet.get(i.itemId) !== sig(i));
         if (fresh.length) {
-          const r = await send({ type: "sync", body: { kind: "closet", items: fresh } });
+          const username = ((document.querySelector('[data-testid="profile-username"]') || {}).innerText || "").trim();
+          const r = await send({ type: "sync", body: { kind: "closet", items: fresh, username } });
           for (const i of fresh) synced.closet.set(i.itemId, sig(i));
           setSync(`Dressing : ${synced.closet.size} annonce${synced.closet.size > 1 ? "s" : ""} relevée${synced.closet.size > 1 ? "s" : ""} pour REWEAR${r.nouvelles ? ` (${r.nouvelles} nouvelle${r.nouvelles > 1 ? "s" : ""})` : ""}. Faites défiler pour la suite ; ouvrez une annonce pour sa description et toutes ses photos.`);
         }
@@ -1305,9 +1306,18 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         return;
       }
       if (item.step === "a_ajouter") {
-        const newId = itemIdOf(path);
-        if (/^\/items\/\d+/.test(path) && newId && newId !== oldId && ownItem()) {
-          await report(item.articleId, "fait", { url: location.href.split(/[?#]/)[0] });
+        let newId = itemIdOf(path);
+        let url = /^\/items\/\d+/.test(path) && newId && newId !== oldId && ownItem() ? location.href.split(/[?#]/)[0] : null;
+        // Vinted a ouvert votre dressing après « Ajouter » : la nouvelle annonce y porte le même titre
+        if (!url && view() === "dressing" && ownCloset()) {
+          const hit = readCloset().find((c) => c.itemId !== oldId && c.title.trim() === String(item.title || "").trim() && c.status === "en_ligne");
+          if (hit) {
+            newId = hit.itemId;
+            url = hit.url;
+          }
+        }
+        if (url) {
+          await report(item.articleId, "fait", { url });
           state.filled = null;
           await loadRun();
           if (runCurrent()) void goNextAfterPause();
@@ -1374,7 +1384,56 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         : [
             item ? el("div", { class: item.step === "a_ajouter" ? "warn" : "sub", style: "margin-top:8px", "data-rw": "run-step", text: `${item.ref} · ${runState.countdown ? `article suivant dans ${runState.countdown} s` : RUN_LABEL[item.step] || item.step}` }) : null,
             runState.error ? el("div", { class: "err", style: "margin-top:6px", text: runState.error }) : null,
-            el("div", { class: "row", style: "margin-top:8px" }, el("button", { class: "b g", text: "Mettre en pause", title: "Le lot reste en cours : « Démarrer le lot ici » le reprend", on: { click: () => (setDriving(false), render()) } })),
+            item && item.step === "a_ajouter" && !/^\/items\/new/.test(location.pathname)
+              ? el("div", { class: "muted", style: "margin-top:6px", text: "Nouvelle annonce non reconnue sur cette page. Si vous avez cliqué « Ajouter », confirmez ; sinon retournez au formulaire." })
+              : null,
+            el(
+              "div",
+              { class: "row", style: "margin-top:8px;flex-wrap:wrap;gap:6px" },
+              item && item.step === "a_ajouter"
+                ? el("button", {
+                    class: "b",
+                    "data-rw": "run-done",
+                    text: "C'est publié",
+                    title: "J'ai cliqué « Ajouter » : passer à l'article suivant",
+                    on: {
+                      click: async () => {
+                        try {
+                          await report(item.articleId, "fait", { manual: true, url: itemIdOf(location.pathname) && itemIdOf(location.pathname) !== itemIdOf(item.oldUrl) ? location.href.split(/[?#]/)[0] : undefined });
+                          state.filled = null;
+                          await loadRun();
+                          if (runCurrent()) void goNextAfterPause();
+                          else setDriving(false);
+                        } catch (e) {
+                          runState.error = e.message;
+                        }
+                        render();
+                      },
+                    },
+                  })
+                : null,
+              item
+                ? el("button", {
+                    class: "b g",
+                    text: "Passer",
+                    title: "Laisser cet article de côté",
+                    on: {
+                      click: async () => {
+                        try {
+                          await report(item.articleId, "erreur", { error: "passé par vous" });
+                          await loadRun();
+                          if (runCurrent()) void goNextAfterPause();
+                          else setDriving(false);
+                        } catch (e) {
+                          runState.error = e.message;
+                        }
+                        render();
+                      },
+                    },
+                  })
+                : null,
+              el("button", { class: "b g", text: "Mettre en pause", title: "Le lot reste en cours : « Démarrer le lot ici » le reprend", on: { click: () => (setDriving(false), render()) } }),
+            ),
           ],
     );
   }

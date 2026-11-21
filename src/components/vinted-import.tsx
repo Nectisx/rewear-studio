@@ -80,11 +80,14 @@ function applyListing(d: Article, rec: VintedImport) {
     url: rec.url,
   };
   const sold = rec.status === "vendue";
+  const prev = d.stock?.stage;
+  // déjà vendue quand on la découvre : vente passée (date inconnue), traitée sur Vinted ; pas de colis à préparer ni de CA daté d'aujourd'hui
+  const pastSale = sold && (!prev || prev === "atelier");
   d.stock = {
     ...d.stock!,
-    stage: sold ? "vendu" : d.stock?.stage === "atelier" || !d.stock ? "en_ligne" : d.stock.stage,
+    stage: pastSale ? "expedie" : sold ? (prev === "expedie" ? "expedie" : "vendu") : prev === "atelier" || !prev ? "en_ligne" : prev,
     listedAt: d.stock?.listedAt ?? Date.now(),
-    soldAt: sold ? (d.stock?.soldAt ?? Date.now()) : (d.stock?.soldAt ?? null),
+    soldAt: pastSale ? (d.stock?.soldAt ?? null) : sold ? (d.stock?.soldAt ?? Date.now()) : (d.stock?.soldAt ?? null),
     salePrice: sold ? (d.stock?.salePrice ?? rec.price) : (d.stock?.salePrice ?? null),
     views: rec.views ?? d.stock?.views ?? null,
     favorites: rec.favorites ?? d.stock?.favorites ?? null,
@@ -98,6 +101,8 @@ function keepAsOnline(articleId: string) {
   updatePhotos(a.photoIds, (p) => {
     p.keepOriginalBackground = true;
     p.review = "validated";
+    // la photo reste celle de Vinted : ni correction de lumière ni redressement automatiques
+    p.adjust = { ...p.adjust, auto: false, autoStraighten: false };
   });
   updateArticle(articleId, (d) => {
     d.style = "original";

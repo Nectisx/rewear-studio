@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   await connection();
   const blocked = extGuard(req);
   if (blocked) return blocked;
-  let b: { articleId?: unknown; step?: unknown; url?: unknown; error?: unknown };
+  let b: { articleId?: unknown; step?: unknown; url?: unknown; error?: unknown; manual?: unknown };
   try {
     b = (await req.json()) as typeof b;
   } catch {
@@ -44,6 +44,8 @@ export async function POST(req: Request) {
     const run = advanceRun(typeof b.articleId === "string" ? b.articleId : "", step, {
       url: typeof b.url === "string" ? b.url.slice(0, 300) : undefined,
       error: typeof b.error === "string" ? b.error : undefined,
+      // « C'est publié » cliqué dans le panneau : adresse de la nouvelle annonce facultative
+      manual: b.manual === true,
     });
     return Response.json({ ok: true, status: run.status });
   } catch (e) {

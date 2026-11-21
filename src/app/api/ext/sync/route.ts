@@ -17,13 +17,13 @@ export async function POST(req: Request) {
   // avec le compte de démonstration, de faux acheteurs se mêleraient à vos vraies annonces
   if (!s.account.linked || s.connector !== "assiste")
     return bad("Dans REWEAR, reliez d'abord votre compte en « mode assisté » (Vinted › Compte) pour retrouver vos annonces et conversations.", 409);
-  let b: { kind?: unknown; items?: unknown; item?: unknown; conversation?: unknown };
+  let b: { kind?: unknown; items?: unknown; item?: unknown; conversation?: unknown; username?: unknown };
   try {
     b = (await req.json()) as typeof b;
   } catch {
     return bad("Relevé illisible.");
   }
-  if (b.kind === "closet" && Array.isArray(b.items)) return Response.json({ ok: true, ...syncCloset(b.items) });
+  if (b.kind === "closet" && Array.isArray(b.items)) return Response.json({ ok: true, ...syncCloset(b.items, b.username) });
   if (b.kind === "item") return Response.json({ ok: true, ...syncItem(b.item) });
   if (b.kind === "conversation") {
     const r = syncConversation(b.conversation);

@@ -64,7 +64,8 @@ export function vintedCounts(state: VintedState | null) {
     unread: state.notifications.filter((n) => !n.read).length,
     messages: state.conversations.filter((c) => c.messages.some((m) => m.status === "a_valider" || m.status === "transmis")).length,
     offers: state.offers.filter((o) => o.status === "en_attente").length,
-    tasks: state.tasks.filter((t) => t.status === "a_faire").length,
+    // les étapes d'un lot (republier / retirer) se suivent sur la page Republier, pas dans les tâches
+    tasks: state.tasks.filter((t) => t.status === "a_faire" && !t.payload.run).length,
     toShip: state.orders.filter((o) => o.status === "a_expedier").length,
   };
 }
