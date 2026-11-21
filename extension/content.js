@@ -148,7 +148,8 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   let open = false;
   // réglages de l'extension (page « Réglages » de l'extension)
   // sync : relever votre dressing, vos annonces et vos conversations quand vous les ouvrez (lecture seule)
-  const prefs = { autoOpen: false, fillMode: "remplir", sync: true };
+  // autoAdd : dans un lot de republication, « Ajouter » est cliqué pour vous quand tout est rempli
+  const prefs = { autoOpen: false, fillMode: "remplir", sync: true, autoAdd: true };
   // dernier formulaire rempli : { id, ref, at, taskId?, oldUrl? }, gardé 24 h et partagé entre les onglets
   let last = null;
   const pendingLast = () => !!last && Date.now() - last.at < DAY;
@@ -277,10 +278,11 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     if (!listBox(input)) input.click();
     return waitFor(() => listBox(input));
   }
+  // Vinted referme d'ordinaire la liste après un choix ; sinon on la ferme (sans pause fixe)
   async function closeList(input) {
-    await sleep(350);
+    if (await waitFor(() => !listBox(input), 250)) return;
     if (listBox(input)) input.click();
-    await sleep(200);
+    await waitFor(() => !listBox(input), 600);
   }
 
   /** Choisit « value » dans la liste « id » ; libellé identique, ou contenu entier dans la valeur (« Bleu marine » → « Marine » si seul). */
@@ -289,14 +291,15 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     if (!input) return false;
     const box = await openList(input);
     if (!box) return false;
+    const want = words(value);
     if (withSearch) {
       const s = box.querySelector('input:not([type="radio"]):not([type="checkbox"])');
       if (s) {
         typeSearch(s, value);
-        await sleep(900);
+        // on choisit dès que le résultat exact s'affiche (au plus 3 s)
+        await waitFor(() => [...(listBox(input) || box).querySelectorAll("li")].some((l) => words(optionName(l)) === want), 3000);
       }
     }
-    const want = words(value);
     const lis = [...(listBox(input) || box).querySelectorAll("li")];
     let li = lis.find((l) => words(optionName(l)) === want);
     if (!li && !withSearch) {
@@ -350,8 +353,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       const hit = exact || (under.length === 1 ? under[0] : null);
       if (hit) {
         choose(hit.li);
-        await sleep(600);
-        return listInput("category").value ? "ok" : "open";
+        return (await waitFor(() => listInput("category") && listInput("category").value, 1500)) ? "ok" : "open";
       }
       if (under.length > 1) {
         // plusieurs sous-catégories possibles : seules celles de la fiche restent visibles, encadrées ; vous choisissez
@@ -437,7 +439,8 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     if (!article.photos.length) missing.push(article.photosStale ? "photos (modifiées depuis leur préparation : à préparer de nouveau dans REWEAR)" : "photos (à préparer dans REWEAR)");
     else if (!input) missing.push("photos");
     else if (dropped || already > 0) photosKept = true; // un second dépôt les ajouterait en double
-    else if (writes) photos = await dropPhotos(article, report);
+    // photos téléchargées depuis REWEAR pendant que les listes se remplissent
+    const photoJob = writes && article.photos.length && input && !photosKept ? dropPhotos(article, report).catch(() => -1) : null;
     // listes de Vinted : seulement en mode remplissage (en copier-coller, chaque choix reste le vôtre)
     let lists = null;
     if (writes) {
@@ -445,6 +448,13 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         lists = await fillLists(article.hints || {}, report);
       } catch {
         lists = { chosen: [], left: ["catégorie"], categoryOpen: false, categoryDone: false };
+      }
+    }
+    if (photoJob) {
+      photos = await photoJob;
+      if (photos < 0) {
+        photos = 0;
+        missing.push("photos (téléchargement depuis REWEAR impossible)");
       }
     }
     // lot REWEAR : la fin est notée par le lot lui-même, pas par « C'est publié »
@@ -1182,7 +1192,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   const RUN_KEY = "rewear-run-driver";
   const FINAL_STEPS = ["fait", "erreur", "annule"];
   const RUN_PAUSE = 10; // secondes entre deux articles
-  const runState = { run: null, busy: false, countdown: 0, error: "" };
+  const runState = { run: null, busy: false, countdown: 0, error: "", addIn: 0, addCancel: false };
   const driving = () => {
     try {
       return !!runState.run && sessionStorage.getItem(RUN_KEY) === runState.run.id;
@@ -1253,6 +1263,41 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     const next = runCurrent();
     if (next && driving()) location.assign(next.oldUrl);
     else render();
+  }
+
+  // formulaire entièrement rempli : textes, photos déposées, aucune liste à choisir
+  const complete = (r) => !!r && !r.copyMode && !r.missing.length && r.photos > 0 && !!r.lists && !r.lists.left.length;
+
+  /** Lot : clique « Ajouter » après 5 s (annulable), une fois les photos affichées par Vinted. */
+  async function autoAdd() {
+    runState.addCancel = false;
+    const want = (state.filled && state.filled.photos) || 1;
+    await waitFor(() => field.photos() && formPhotos(field.photos()) >= want, 20000);
+    open = true;
+    for (runState.addIn = 5; runState.addIn > 0; runState.addIn--) {
+      render();
+      await sleep(1000);
+      if (runState.addCancel || !driving()) {
+        runState.addIn = 0;
+        render();
+        return;
+      }
+    }
+    runState.addIn = 0;
+    const btn = document.querySelector('[data-testid="upload-form-save-button"]');
+    if (!btn || btn.disabled) {
+      runState.error = "Bouton « Ajouter » introuvable : cliquez-le vous-même.";
+      render();
+      return;
+    }
+    btn.click();
+    render();
+    // Vinted ouvre la nouvelle annonce : elle est reconnue au chargement, puis le lot passe à la suivante
+    if (await waitFor(() => !/^\/items\/new/.test(location.pathname), 15000)) setTimeout(() => void driveRun(), 1500);
+    else {
+      runState.error = "Vinted n'a pas accepté l'annonce : regardez le message en rouge dans le formulaire, corrigez, puis cliquez « Ajouter ».";
+      render();
+    }
   }
 
   /** Une étape du lot, selon la page affichée. Appelé au chargement, à chaque changement de page et régulièrement. */
@@ -1329,6 +1374,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         state.filled = { article: item.article, ...r };
         await report(item.articleId, "a_ajouter");
         await loadRun();
+        if (complete(r) && prefs.autoAdd) return void (await autoAdd());
         // rien ne reste à choisir : le panneau se replie pour dégager « Ajouter »
         open = !!(r.lists && r.lists.left.length) || r.missing.length > 0;
         render();
@@ -1340,6 +1386,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         if (t && !t.value) {
           const r = await fill(item.article, () => {}, { fromRun: true });
           state.filled = { article: item.article, ...r };
+          if (complete(r) && prefs.autoAdd) return void (await autoAdd());
           open = !!(r.lists && r.lists.left.length) || r.missing.length > 0;
           render();
           return;
@@ -1429,7 +1476,23 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
             }),
           ]
         : [
-            item ? el("div", { class: item.step === "a_ajouter" ? "warn" : "sub", style: "margin-top:8px", "data-rw": "run-step", text: `${item.ref} · ${runState.countdown ? `article suivant dans ${runState.countdown} s` : RUN_LABEL[item.step] || item.step}` }) : null,
+            item
+              ? el("div", {
+                  class: item.step === "a_ajouter" ? "warn" : "sub",
+                  style: "margin-top:8px",
+                  "data-rw": "run-step",
+                  text: `${item.ref} · ${runState.addIn ? `« Ajouter » cliqué automatiquement dans ${runState.addIn} s` : runState.countdown ? `article suivant dans ${runState.countdown} s` : item.step === "a_ajouter" && prefs.autoAdd && !runState.error ? "ajout sur Vinted…" : RUN_LABEL[item.step] || item.step}`,
+                })
+              : null,
+            runState.addIn
+              ? el("button", { class: "b g", style: "margin-top:6px", "data-rw": "run-add-cancel", text: "Attendre, je vérifie d'abord", on: { click: () => ((runState.addCancel = true), render()) } })
+              : null,
+            el(
+              "label",
+              { class: "muted", style: "display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer" },
+              el("input", { type: "checkbox", "data-rw": "auto-add", checked: prefs.autoAdd, on: { change: (e) => savePrefs({ autoAdd: e.target.checked }) } }),
+              "Cliquer « Ajouter » pour moi quand tout est rempli",
+            ),
             runState.error ? el("div", { class: "err", style: "margin-top:6px", text: runState.error }) : null,
             item && item.step === "a_ajouter" && !/^\/items\/new/.test(location.pathname)
               ? el("div", { class: "muted", style: "margin-top:6px", text: "Nouvelle annonce non reconnue sur cette page. Si vous avez cliqué « Ajouter », confirmez ; sinon retournez au formulaire." })
@@ -1542,7 +1605,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
           class: "launch",
           "data-rw": "launch",
           text: runState.run
-            ? `R · lot ${runDone()}/${runState.run.items.length}${runCurrent() && runCurrent().step === "a_ajouter" && driving() ? " · cliquez « Ajouter »" : ""}`
+            ? `R · lot ${runDone()}/${runState.run.items.length}${runCurrent() && runCurrent().step === "a_ajouter" && driving() && !prefs.autoAdd ? " · cliquez « Ajouter »" : ""}`
             : f
               ? `✓ ${f.article.ref} rempli · rappels`
               : confirm
@@ -1750,7 +1813,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     if (!document.body) return setTimeout(boot, 200);
     try {
       chrome.storage.local.get({ prefs: null, last: null }, (c) => {
-        if (c && c.prefs) Object.assign(prefs, { autoOpen: !!c.prefs.autoOpen, fillMode: c.prefs.fillMode === "copier" ? "copier" : "remplir", sync: c.prefs.sync !== false });
+        if (c && c.prefs) Object.assign(prefs, { autoOpen: !!c.prefs.autoOpen, fillMode: c.prefs.fillMode === "copier" ? "copier" : "remplir", sync: c.prefs.sync !== false, autoAdd: c.prefs.autoAdd !== false });
         if (c && c.last && Number.isFinite(c.last.at) && Date.now() - c.last.at < DAY) last = c.last;
         sync(true);
         scheduleSync();

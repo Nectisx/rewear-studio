@@ -24,7 +24,7 @@ const STEP: Record<RunStep, { label: string; tone: "wait" | "run" | "you" | "ok"
   attente: { label: "En attente", tone: "wait" },
   suppression: { label: "Suppression de l'ancienne annonce…", tone: "run" },
   remplissage: { label: "Remplissage du formulaire…", tone: "run" },
-  a_ajouter: { label: "À vous : vérifiez puis cliquez « Ajouter » sur Vinted", tone: "you" },
+  a_ajouter: { label: "Ajout sur Vinted (automatique si tout est rempli, sinon à vous)", tone: "you" },
   fait: { label: "Fait", tone: "ok" },
   erreur: { label: "Erreur", tone: "ko" },
   annule: { label: "Annulé", tone: "wait" },
@@ -325,8 +325,8 @@ export function RepublishPage() {
         )}
       </section>
       <p className="mt-3 text-[12px] text-fg-subtle">
-        Un clic suffit : Vinted s&apos;ouvre, l&apos;extension supprime l&apos;ancienne annonce et remplit la nouvelle (photos, texte, prix, catégorie, marque, taille, état, couleur, matière). Vous
-        vérifiez et cliquez « Ajouter » ; elle passe ensuite seule à la suivante. Vinted interdit les robots : gardez un rythme raisonnable.
+        Un clic suffit : Vinted s&apos;ouvre, l&apos;extension supprime l&apos;ancienne annonce, remplit la nouvelle à l&apos;identique (photos, texte, prix, catégorie, marque, taille, état,
+        couleur, matière), clique « Ajouter » après 5 s (vous pouvez l&apos;arrêter) et passe seule à la suivante. Si un champ manque, elle s&apos;arrête et vous laisse finir. Vinted interdit les robots : gardez un rythme raisonnable.
       </p>
     </PageBody>
   );
