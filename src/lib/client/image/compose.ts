@@ -442,7 +442,7 @@ async function renderCutout(
   await drawBackground(x, stage, out.w, out.h);
   const shadows = getShadows(version, mask, stats);
   const itemOut = Math.max(bw, bh) * s;
-  const textured = style === "tapis" || style === "parquet" || style === "tapis-noir" || style === "beton" || style === "scene";
+  const textured = !!STYLE_TEXTURES[style] || style === "scene";
   const plain = style === "gris" || style === "beige";
   const ambientAlpha = style === "blanc" ? 0.2 : plain ? 0.24 : 0.34;
   const contactAlpha = style === "blanc" ? 0.2 : plain ? 0.24 : 0.32;

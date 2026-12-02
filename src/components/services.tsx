@@ -199,7 +199,7 @@ function ServicesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
         <Row
           ok={!!caps?.scenes.available}
           title={`Scènes réalistes${caps?.scenes.model ? ` · ${caps.scenes.model}` : ""}`}
-          detail={caps?.scenes.available ? "Génération de décors réalistes réutilisables (fal.ai, payant)." : "Indisponible sans clé fal.ai : seuls les fonds sans IA (blanc, gris, tapis, parquet, béton) sont proposés."}
+          detail={caps?.scenes.available ? "Génération de décors réalistes réutilisables (fal.ai, payant)." : "Indisponible sans clé fal.ai : seuls les fonds sans IA (blanc, gris, tapis, parquet, béton, pierre, drap) sont proposés."}
           envs={["FAL_KEY", "FAL_SCENE_ENDPOINT"]}
         />
         <Row

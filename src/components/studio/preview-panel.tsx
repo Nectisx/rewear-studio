@@ -36,6 +36,7 @@ import { Button } from "../ui/button";
 import { Notice, Segmented, SliderField, Toggle } from "../ui/primitives";
 import { FinalThumb } from "../final-thumb";
 import { useMediaQuery, usePreview } from "./hooks";
+import { PhotoScoreCard, ScoreBadge } from "./photo-score";
 import { missingDewrinkle } from "@/lib/keys-help";
 
 type View = "final" | "compare" | "removed" | "changes";
@@ -168,6 +169,7 @@ export function PreviewPanel({
                 </span>
               </div>
             )}
+            {!cropping && !viewLoading && !busy && effectiveView === "final" && <ScoreBadge photo={photo} article={article} />}
             {!cropping && viewLoading && (
               <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] text-white backdrop-blur">
                 <LoaderCircle className="size-3 animate-spin" aria-hidden /> Rendu…
@@ -203,6 +205,8 @@ export function PreviewPanel({
 
         <PhotoStatusBar article={article} photo={photo} version={version} cutout={cutout} needs={needs} busy={busy} />
       </section>
+
+      <PhotoScoreCard photo={photo} article={article} photos={photos} />
 
       {generative && !showOriginal && photo.review !== "validated" && (
         <Notice tone="warn" icon={<Shirt />} title="Version repassée par IA : à vérifier">

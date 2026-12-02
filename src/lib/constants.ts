@@ -36,12 +36,14 @@ export const STYLE_LABELS: Record<BackgroundStyle, { label: string; hint: string
   "tapis-noir": { label: "Tapis noir", hint: "Texture poils courts" },
   parquet: { label: "Parquet clair", hint: "Chêne clair" },
   beton: { label: "Béton gris", hint: "Béton ciré" },
+  pierre: { label: "Pierre claire", hint: "Calcaire naturel" },
+  drap: { label: "Drap blanc", hint: "Coton, plis doux" },
   scene: { label: "Scène réaliste", hint: "Générée par IA" },
   original: { label: "Fond d'origine", hint: "Lumière améliorée seulement" },
 };
 
 /** Fonds locaux (sans IA), dans l'ordre d'affichage. */
-export const STYLE_ORDER: BackgroundStyle[] = ["blanc", "gris", "beige", "tapis", "tapis-noir", "parquet", "beton", "original"];
+export const STYLE_ORDER: BackgroundStyle[] = ["blanc", "gris", "beige", "tapis", "tapis-noir", "parquet", "beton", "pierre", "drap", "original"];
 
 export const MARGIN_LABELS: Record<Margin, { label: string; pad: number }> = {
   serre: { label: "Serré", pad: 0.04 },
@@ -93,6 +95,8 @@ export const STYLE_TEXTURES: Partial<Record<BackgroundStyle, string>> = {
   "tapis-noir": "/backgrounds/tapis-noir.jpg",
   parquet: "/backgrounds/parquet-clair.jpg",
   beton: "/backgrounds/beton-gris.jpg",
+  pierre: "/backgrounds/pierre-claire.jpg",
+  drap: "/backgrounds/drap-blanc.jpg",
 };
 
 /** Rôles sur lesquels le repassage IA est interdit (le détail doit rester strictement d'origine). */

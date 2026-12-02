@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Camera, FolderOpen, Images, Layers, Plus, Smartphone, Upload } from "lucide-react";
+import { ArrowRight, Camera, FolderOpen, Images, Layers, Lock, Plus, Smartphone, Upload, Zap } from "lucide-react";
 import { useStudio } from "@/lib/client/store";
 import { PAGES } from "@/lib/nav";
 import { Button } from "../ui/button";
@@ -15,13 +15,69 @@ import { useStartWithFiles } from "./use-start";
 export function AddPage() {
   const storage = useStudio((s) => s.storage);
   const { start, empty } = useStartWithFiles();
+  const caps = useStudio((s) => s.caps);
   const inputs = useRef<PhotoInputsHandle>(null);
+  /** Le prochain choix de fichiers vient-il de la carte « Photo express » ? */
+  const express = useRef(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const phoneOk = storage?.mode === "pc" && storage.local;
+  const open = (kind: "gallery" | "camera", isExpress: boolean) => {
+    express.current = isExpress;
+    if (kind === "camera") inputs.current?.openCamera();
+    else inputs.current?.openGallery();
+  };
+  const paid = !!caps?.retouch.paid;
+  const privacy = !caps
+    ? null
+    : paid
+      ? "Le détourage actif est un service en ligne payant : la retouche démarre seulement quand vous cliquez sur « Retoucher », coût affiché avant."
+      : caps.retouch.provider === "local"
+        ? "Votre photo reste privée : le détourage tourne sur ce PC, rien n'est envoyé ailleurs."
+        : "Votre photo reste privée : détourage simulé sur cet appareil (installez le modèle local avec « npm run model » pour un vrai détourage gratuit).";
   return (
     <PageBody>
       <PageHeader title={PAGES.ajouter.label}>{PAGES.ajouter.subtitle}</PageHeader>
-      <PhotoInputs ref={inputs} onFiles={start} />
+      <PhotoInputs
+        ref={inputs}
+        onFiles={(files, opts) => {
+          const isExpress = express.current;
+          express.current = false;
+          start(files, { ...opts, express: isExpress });
+        }}
+      />
+      <DropZone
+        onFiles={(files, o) => start(files, { ...o, express: !o?.folder })}
+        label="Déposer une photo pour la transformer en photo de studio"
+        className="card mb-4 flex flex-col gap-4 border-primary/30 bg-primary/[0.04] p-5 transition-colors sm:flex-row sm:items-center"
+        activeClassName="!border-primary/70 bg-primary/[0.08]"
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/20 text-primary" aria-hidden>
+          <Zap className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-semibold text-white">Photo express</h2>
+          <p className="mt-1 text-[13px] text-fg-muted">
+            Prenez l&apos;article tel qu&apos;il est, posé sur le lit ou au sol : fond remplacé, lumière et cadrage corrigés, format Vinted, sans studio ni éclairage. Couleur, coupe, défauts
+            et logo restent ceux de la photo. Une note sur 10 dit ce qu&apos;il reste à corriger.
+          </p>
+          {privacy && (
+            <p className="mt-2 inline-flex items-start gap-1.5 text-[12px] text-fg-subtle">
+              <Lock className="mt-0.5 size-3 shrink-0" aria-hidden /> {privacy}
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button variant="primary" icon={<Camera className="size-4" />} onClick={() => open("camera", true)} className="sm:hidden">
+            Prendre une photo
+          </Button>
+          <Button variant="primary" icon={<Images className="size-4" />} onClick={() => open("gallery", true)} className="max-sm:hidden">
+            Choisir une photo
+          </Button>
+          <Button icon={<Images className="size-4" />} onClick={() => open("gallery", true)} className="sm:hidden">
+            Galerie
+          </Button>
+        </div>
+      </DropZone>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <DropZone
           onFiles={start}
@@ -39,10 +95,10 @@ export function AddPage() {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="primary" icon={<Images className="size-4" />} onClick={() => inputs.current?.openGallery()}>
+            <Button variant="primary" icon={<Images className="size-4" />} onClick={() => open("gallery", false)}>
               Choisir des photos
             </Button>
-            <Button className="sm:hidden" icon={<Camera className="size-4" />} onClick={() => inputs.current?.openCamera()}>
+            <Button className="sm:hidden" icon={<Camera className="size-4" />} onClick={() => open("camera", false)}>
               Prendre une photo
             </Button>
             <Button variant="ghost" icon={<Plus className="size-4" />} onClick={empty}>

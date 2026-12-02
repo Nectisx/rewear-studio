@@ -46,6 +46,7 @@ Un appareil du réseau qui n'est pas relié ne voit rien : ni stock, ni photos, 
 - Anciennes adresses : `/import` redirige vers `/ajouter/lot`.
 
 **Ajouter des articles** (`/ajouter`) : un article (jusqu'à 20 photos), l'import en masse (`/ajouter/lot`), ou le téléphone (QR code).
+- **Photo express** (en haut de la page) : une photo prise telle quelle (sur le lit, au sol), à l'appareil photo ou depuis la galerie. L'article est créé et la retouche (fond, lumière, cadrage) démarre aussitôt si le détourage est gratuit (local ou simulé) ; avec un service payant, rien ne part sans un clic sur « Retoucher ». La carte dit où la photo est traitée.
 
 **Stock** (`/stock`)
 - Grille (miniature de la version retouchée, référence, titre, prix, statut, ancienneté, emplacement) ou liste compacte, au choix (mémorisé).
@@ -82,12 +83,17 @@ Un appareil du réseau qui n'est pas relié ne voit rien : ni stock, ni photos, 
 - Régénération d'une seule photo, jusqu'à 4 versions par photo, choix « Retouchée / Originale », validation photo par photo.
 - Contrôles automatiques : article coupé par le cadre, détourage douteux, photo sombre ou floue.
 
+**Note sur 10** (sous l'aperçu de chaque photo, et pastille sur l'image)
+- Barème sans IA, à partir des contrôles existants : fond 3, lumière 3, cadrage 2, netteté 2 (`src/lib/photo-score.ts`).
+- Pour chaque point, ce qui va ou la correction à faire (photo pas retouchée, détourage douteux, photo sombre, réglage fort, article coupé ou trop petit, flou). Un gros plan au fond d'origine n'est pas pénalisé ; un gros plan flou l'est davantage.
+- Note « provisoire » tant que la photo n'est pas retouchée ; moyenne de l'article sur les photos exportées.
+
 **Sélection multiple et préréglages**
 - Bouton « Sélectionner » puis « Tout sélectionner » : retouche, repassage, fond, validation, exclusion ou suppression en un clic sur toutes les photos choisies. Les curseurs (lumière, chaleur), la version exportée et le fond s'appliquent alors à toute la sélection ; rotation et recadrage de détail restent propres à chaque photo.
 - Préréglages réutilisables (Réglages › Annonces, ou « Enregistrer ces réglages comme préréglage » dans le studio) : fond ou scène, marge de recadrage, cadrage et format d'export, lumière, repassage, longueur de description. Un préréglage « par défaut » s'applique à chaque nouvel article.
 
 **Fonds réalistes et repassage**
-- Fonds sans IA : blanc, gris clair, beige, tapis blanc, tapis noir, parquet clair, béton gris, ou fond d'origine avec lumière améliorée.
+- Fonds sans IA : blanc, gris clair, beige, tapis blanc, tapis noir, parquet clair, béton gris, pierre claire, drap blanc, ou fond d'origine avec lumière améliorée.
 - Scènes réalistes générées par IA (`FAL_KEY`) : tapis noir et plante, gris studio, béton, lin beige, parquet chevron, marbre blanc, ou une description libre. Seul le décor est généré, une fois, puis réutilisé ; le vêtement y est posé avec ses pixels d'origine.
 - Marge de recadrage : serré, normal, large.
 - Repassage IA (retrait des plis) : **gratuit** avec Cloudflare Workers AI (modèle FLUX.2 [klein] 4B, environ 90 photos par jour sans carte bancaire ; identifiant de compte et jeton dans Réglages › IA et services, ou `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN`), en définition réduite (entrée 512 px, rendu 1024 px), couleurs du vêtement recalées ensuite sur la photo d'origine (le modèle peut les ternir). Son filtre automatique refuse les photos où un logo est bien visible (essai : face d'un t-shirt Reebok refusée, dos accepté) ; le message le dit. Ou payant avec fal.ai (`FAL_KEY`, Nano Banana 2 en 2K) : choisi seulement s'il est le seul configuré, ou avec `DEWRINKLE_PROVIDER=fal`. Quota gratuit atteint : la photo passe en erreur avec un message clair, rien n'est facturé, il revient à minuit UTC. Désactivé par défaut, jamais sur étiquette, logo, détail ou défaut. Le vêtement étant redessiné, la vue « Modifié » montre en jaune les pixels changés, et la photo n'est **pas exportée** tant qu'elle n'a pas été comparée et validée.
@@ -215,7 +221,7 @@ Avec `npm run model`, le détourage devient réel et gratuit ; seules l'analyse 
 ## Tests
 
 ```bash
-npm test          # tests unitaires (Vitest) des règles : prix plancher, offres, messages d'acheteurs, vérification des textes, regroupement des photos
+npm test          # tests unitaires (Vitest) des règles : prix plancher, offres, messages d'acheteurs, vérification des textes, regroupement des photos, note des photos
 npm run check     # types + lint strict + code inutilisé (knip) + tests unitaires
 ```
 
@@ -247,7 +253,7 @@ Voir aussi `docs/07-limites-et-couts.md`.
 - Le regroupement automatique confond deux vêtements de même couleur photographiés à la suite sans séparateur : l'écran de vérification sert à corriger.
 - Les limites de fréquence sont en mémoire par instance. Pour un usage public intensif, branchez un stockage partagé (ex. Upstash Redis).
 - Le détourage ne vaut que la qualité du masque du fournisseur. Vérifiez les fines structures (cordons, franges) avec la vue « Retiré » ; en cas de doute, gardez l'original.
-- Les textures tapis et parquet sont procédurales (générées par script, sans IA).
+- Les textures tapis, parquet, béton, pierre et drap sont procédurales (générées par script, sans IA).
 - Résolution d'export plafonnée à 2048 px (largement suffisant pour Vinted). Les originaux pleine résolution peuvent être ajoutés au ZIP.
 - Clé Photoroom `sandbox_` : résultats filigranés, réservée aux tests.
 - Le repassage IA est génératif : malgré les consignes données au modèle, un logo, une couleur ou un défaut peut être altéré. D'où la vue « Modifié » et la validation obligatoire avant export.

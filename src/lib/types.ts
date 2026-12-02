@@ -1,6 +1,6 @@
 // Types partagés entre le navigateur et le serveur.
 
-export type BackgroundStyle = "blanc" | "gris" | "beige" | "tapis" | "tapis-noir" | "parquet" | "beton" | "scene" | "original";
+export type BackgroundStyle = "blanc" | "gris" | "beige" | "tapis" | "tapis-noir" | "parquet" | "beton" | "pierre" | "drap" | "scene" | "original";
 /** Marge autour de l'article lors du recadrage automatique. */
 export type Margin = "serre" | "normal" | "large";
 export type PhotoRole = "face" | "dos" | "logo" | "etiquette" | "detail" | "defaut" | "autre";

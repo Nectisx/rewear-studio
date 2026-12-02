@@ -1,6 +1,6 @@
 """
 Génère les ressources statiques de REWEAR STUDIO :
-- textures de fond (tapis blanc, parquet clair) : procédurales, sans IA ;
+- textures de fond (tapis blanc et noir, parquet clair, béton, pierre claire, drap blanc) : procédurales, sans IA ;
 - photos de l'article de démonstration (short fictif « Atelier Nord ») et leurs masques exacts.
 
 Usage : python3 scripts/generate_assets.py
@@ -166,6 +166,87 @@ def make_concrete(size: int = 2048) -> np.ndarray:
     tone = tone - pores_np * 0.18
     base = np.array([182, 182, 179], dtype=np.float32)
     return base[None, None, :] * tone[:, :, None]
+
+
+# ---------------------------------------------------------------------------
+# Pierre claire et drap blanc (ajoutés après coup : générateur à part, pour ne pas
+# changer les textures et les photos de démonstration déjà produites)
+# ---------------------------------------------------------------------------
+
+def make_stone(size: int = 2048) -> np.ndarray:
+    """Pierre calcaire claire (type travertin) : nuances douces, veines fines horizontales, petits trous."""
+    w = h = size
+    clouds = fbm(w, h, 3, 5, 0.55)
+    mottling = fbm(w, h, 18, 3, 0.5)
+    # veines : quelques lignes fines et irrégulières, d'intensité variable sur leur longueur
+    yy = np.tile(np.arange(h, dtype=np.float32)[:, None], (1, w))
+    veins = np.zeros((h, w), dtype=np.float32)
+    for _ in range(5):
+        y0 = rng.uniform(0, h)
+        warp = (fbm(w, h, 3, 3) - 0.5) * rng.uniform(80, 200)
+        width = rng.uniform(1.5, 4.0)
+        strength = np.clip((fbm(w, h, 4, 2) - 0.35) * 2.2, 0, 1)
+        veins += np.exp(-((yy - y0 - warp) / width) ** 2) * strength * rng.uniform(0.5, 1.0)
+    grain = rng.normal(0, 1, (h, w)).astype(np.float32)
+    grain = np.asarray(Image.fromarray(np.clip(grain * 40 + 128, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)), dtype=np.float32) / 255.0 - 0.5
+    tone = 0.95 + (clouds - 0.5) * 0.10 + (mottling - 0.5) * 0.05 + grain * 0.035 - np.clip(veins, 0, 1) * 0.06
+    holes = Image.new("L", (w, h), 0)
+    hd = ImageDraw.Draw(holes)
+    for _ in range(2600):
+        x, y = random.random() * w, random.random() * h
+        rx = random.choice((1.0, 1.5, 2.2, 3.0))
+        hd.ellipse((x - rx * 2.2, y - rx, x + rx * 2.2, y + rx), fill=random.randint(50, 140))
+    holes_np = np.asarray(holes.filter(ImageFilter.GaussianBlur(0.8)), dtype=np.float32) / 255.0
+    tone = tone - holes_np * 0.12
+    base = np.array([226, 219, 206], dtype=np.float32)
+    # légère variation de teinte (zones plus chaudes)
+    warm = (fbm(w, h, 2, 2) - 0.5)[:, :, None] * np.array([6, 2, -6], dtype=np.float32)[None, None, :]
+    return base[None, None, :] * tone[:, :, None] + warm
+
+
+def make_sheet(size: int = 2048) -> np.ndarray:
+    """Drap de coton blanc bien tendu : quelques plis très doux, éclairés, et trame fine du tissu."""
+    w = h = size
+    # plis : relief basse fréquence étiré en diagonale
+    hfield = np.zeros((h, w), dtype=np.float32)
+    xx, yy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    for _ in range(5):
+        ang = rng.uniform(-0.6, 0.6) + math.pi / 4
+        u = xx * math.cos(ang) + yy * math.sin(ang)
+        center = rng.uniform(0, size * 1.4)
+        width = rng.uniform(70, 180)
+        amp = rng.uniform(0.5, 1.0)
+        along = fbm(w, h, 2, 2)
+        hfield += amp * np.exp(-((u - center) / width) ** 2) * (0.4 + along)
+    hfield += (fbm(w, h, 3, 3) - 0.5) * 0.6
+    gy, gx = np.gradient(hfield * 90.0)
+    nz = 1.0 / np.sqrt(gx ** 2 + gy ** 2 + 1)
+    nx, ny = -gx * nz, -gy * nz
+    lx, ly, lz = -0.4, -0.5, 0.77
+    lnorm = math.sqrt(lx * lx + ly * ly + lz * lz)
+    lambert = np.clip((nx * lx + ny * ly + nz * lz) / lnorm, 0, 1)
+    # trame toile : fils horizontaux et verticaux très fins
+    weave = (np.sin(xx * math.pi / 2.0) * np.sin(yy * math.pi / 2.0)) * 0.5
+    weave = np.asarray(Image.fromarray(np.clip(weave * 60 + 128, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.5)), dtype=np.float32) / 255.0 - 0.5
+    slub = fbm(w, h, 40, 3) - 0.5
+    tone = 0.84 + lambert * 0.17 + weave * 0.03 + slub * 0.02 + (fbm(w, h, 2, 2) - 0.5) * 0.04
+    base = np.array([246, 245, 242], dtype=np.float32)
+    return base[None, None, :] * tone[:, :, None]
+
+
+def save_added_backgrounds() -> None:
+    global rng
+    saved_rng, saved_random = rng, random.getstate()
+    rng = np.random.default_rng(2026)
+    random.seed(2026)
+    try:
+        print("pierre…")
+        save_jpeg(make_stone(), os.path.join(BG_DIR, "pierre-claire.jpg"), 84)
+        print("drap…")
+        save_jpeg(make_sheet(), os.path.join(BG_DIR, "drap-blanc.jpg"), 84)
+    finally:
+        rng = saved_rng
+        random.setstate(saved_random)
 
 
 # ---------------------------------------------------------------------------
@@ -382,6 +463,7 @@ def main() -> None:
     save_jpeg(make_black_rug(), os.path.join(BG_DIR, "tapis-noir.jpg"), 84)
     print("béton…")
     save_jpeg(make_concrete(), os.path.join(BG_DIR, "beton-gris.jpg"), 84)
+    save_added_backgrounds()
     if os.environ.get("ONLY_BACKGROUNDS"):
         return
     print("photos de démonstration…")
