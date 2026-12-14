@@ -148,8 +148,9 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   let open = false;
   // réglages de l'extension (page « Réglages » de l'extension)
   // sync : relever votre dressing, vos annonces et vos conversations quand vous les ouvrez (lecture seule)
-  // autoAdd : dans un lot de republication, « Ajouter » est cliqué pour vous quand tout est rempli
-  const prefs = { autoOpen: false, fillMode: "remplir", sync: true, autoAdd: true };
+  // autoAdd : dans un lot de republication, « Ajouter » est cliqué pour vous quand tout est rempli.
+  // Désactivé par défaut : vous cliquez vous-même (choix du 13 novembre ; un clic automatique augmente le risque de suspension).
+  const prefs = { autoOpen: false, fillMode: "remplir", sync: true, autoAdd: false };
   // dernier formulaire rempli : { id, ref, at, taskId?, oldUrl? }, gardé 24 h et partagé entre les onglets
   let last = null;
   const pendingLast = () => !!last && Date.now() - last.at < DAY;
@@ -1813,7 +1814,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     if (!document.body) return setTimeout(boot, 200);
     try {
       chrome.storage.local.get({ prefs: null, last: null }, (c) => {
-        if (c && c.prefs) Object.assign(prefs, { autoOpen: !!c.prefs.autoOpen, fillMode: c.prefs.fillMode === "copier" ? "copier" : "remplir", sync: c.prefs.sync !== false, autoAdd: c.prefs.autoAdd !== false });
+        if (c && c.prefs) Object.assign(prefs, { autoOpen: !!c.prefs.autoOpen, fillMode: c.prefs.fillMode === "copier" ? "copier" : "remplir", sync: c.prefs.sync !== false, autoAdd: c.prefs.autoAdd === true });
         if (c && c.last && Number.isFinite(c.last.at) && Date.now() - c.last.at < DAY) last = c.last;
         sync(true);
         scheduleSync();

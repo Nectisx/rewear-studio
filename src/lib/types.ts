@@ -114,6 +114,10 @@ export interface StockInfo {
   location: string;
   /** Prix d'achat en euros (null : non renseigné). */
   purchasePrice: number | null;
+  /** Date d'achat (registre des achats). Absente : date d'entrée en stock. */
+  purchasedAt?: number | null;
+  /** Date où Vinted a crédité le porte-monnaie (livre des recettes). Absente : date de vente. */
+  paidAt?: number | null;
   stage: SaleStage;
   listedAt: number | null;
   soldAt: number | null;

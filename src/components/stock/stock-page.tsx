@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { Popover } from "radix-ui";
-import { CalendarClock, ChevronRight, Download, Euro, ImageUp, LayoutGrid, List, MapPin, PlusCircle, Search, ShieldCheck, Tags, Trash2, X } from "lucide-react";
+import { CalendarClock, ChevronRight, Download, Euro, ImageUp, LayoutGrid, List, ListChecks, MapPin, PlusCircle, Search, ShieldCheck, Tags, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { articlePhotos, useStudio } from "@/lib/client/store";
 import { prepareVintedPhotos } from "@/lib/client/vinted-pro";
@@ -27,6 +27,7 @@ import { LifecycleBadge } from "../ui/badges";
 import { ConfirmDialog } from "../ui/primitives";
 import { FinalThumb } from "../final-thumb";
 import { PageBody, PageHeader } from "../shell/app-shell";
+import { buildReview } from "@/lib/client/review";
 import { ArticleCard, articleTitle, reasonsOf } from "./article-card";
 
 type Sort = "recent" | "ancien" | "prix-haut" | "prix-bas" | "ref";
@@ -105,6 +106,7 @@ export function StockPage() {
     const real = list.some((a) => !a.demo);
     return real ? list.filter((a) => !a.demo) : list;
   }, [articlesMap, deleting]);
+  const toReview = useMemo(() => buildReview(all).length, [all]);
   const counts = useMemo(() => {
     const c: Record<Lifecycle, number> = { brouillon: 0, a_verifier: 0, pret: 0, en_ligne: 0, vendu: 0, expedie: 0 };
     for (const a of all) c[lifecycleOf(a)]++;
@@ -272,6 +274,11 @@ export function StockPage() {
         title={PAGES.stock.label}
         actions={
           <>
+            {toReview > 0 && (
+              <Link href="/revue" className="focus-ring inline-flex h-10 items-center gap-2 rounded-md border border-amber-200/20 bg-amber-200/[0.07] px-4 text-sm text-amber-50 hover:bg-amber-200/[0.12]" data-testid="stock-review">
+                <ListChecks className="size-4" aria-hidden /> Finir les fiches ({toReview})
+              </Link>
+            )}
             <Button variant="secondary" icon={<Download className="size-4" />} disabledReason={visible.length ? null : "Aucun article à exporter."} onClick={exportCsv} data-testid="stock-export" title="Tableau CSV : référence, prix d'achat, dates, prix de vente, marge. La sélection si vous en avez une, sinon la liste affichée.">
               Exporter (CSV)
             </Button>

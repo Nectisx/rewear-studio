@@ -12,8 +12,8 @@ function articleLabel(a: Article): string {
 }
 
 /**
- * Ventes du stock (étape Vendu ou Expédié, avec prix de vente). La date de vente sert de date d'encaissement :
- * Vinted crédite le porte-monnaie quelques jours plus tard, à la fin de la commande.
+ * Ventes du stock (étape Vendu ou Expédié, avec prix de vente), datées du jour où Vinted a crédité le porte-monnaie
+ * (« Payé le »), sinon de la vente : le crédit arrive quelques jours plus tard, à la fin de la commande.
  */
 export function recettesFromStock(articles: Article[], orders: Order[] = []): Recette[] {
   const buyerOf = new Map<string, string>();
@@ -23,19 +23,19 @@ export function recettesFromStock(articles: Article[], orders: Order[] = []): Re
     if (a.demo) continue;
     const s = stockOf(a);
     if ((s.stage !== "vendu" && s.stage !== "expedie") || !s.soldAt || s.salePrice === null) continue;
-    out.push({ date: s.soldAt, ref: s.ref, client: buyerOf.get(a.id), libelle: articleLabel(a), montant: s.salePrice, reglement: "Vinted (porte-monnaie)" });
+    out.push({ date: s.paidAt ?? s.soldAt, ref: s.ref, client: buyerOf.get(a.id), libelle: articleLabel(a), montant: s.salePrice, reglement: "Vinted (porte-monnaie)" });
   }
   return out;
 }
 
-/** Achats de marchandise : prix d'achat renseigné, daté de l'entrée de l'article en stock. */
+/** Achats de marchandise : prix d'achat renseigné, datés du jour d'achat (« Acheté le »), sinon de l'entrée en stock. */
 export function achatsFromStock(articles: Article[]): Achat[] {
   const out: Achat[] = [];
   for (const a of articles) {
     if (a.demo) continue;
     const s = stockOf(a);
     if (s.purchasePrice === null || s.purchasePrice <= 0) continue;
-    out.push({ date: a.createdAt, ref: s.ref, libelle: articleLabel(a), montant: s.purchasePrice });
+    out.push({ date: s.purchasedAt ?? a.createdAt, ref: s.ref, libelle: articleLabel(a), montant: s.purchasePrice });
   }
   return out;
 }

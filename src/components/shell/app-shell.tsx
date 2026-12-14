@@ -9,11 +9,9 @@ import {
   Bell,
   Boxes,
   Calculator,
-  CalendarClock,
   ChevronRight,
   Home,
   LayoutDashboard,
-  ListChecks,
   Menu,
   MessageCircle,
   PanelLeftClose,
@@ -173,7 +171,8 @@ function Sidebar({ active, rail, drawer, onNavigate, onClose }: { active: NavKey
     { title: null, items: [item("dashboard", LayoutDashboard)] },
     {
       title: SECTION_LABELS.preparer,
-      items: [item("ajouter", PlusCircle), item("stock", Boxes), item("revue", ListChecks, toReview, "warn")],
+      // la Revue rapide s'ouvre depuis le Stock (« Finir les fiches ») : son compteur s'affiche sur le Stock
+      items: [item("ajouter", PlusCircle), item("stock", Boxes, toReview, "warn")],
     },
     {
       title: SECTION_LABELS.vendre,
@@ -183,7 +182,6 @@ function Sidebar({ active, rail, drawer, onNavigate, onClose }: { active: NavKey
         item("vinted-messages", MessageCircle, c.messages + c.offers),
         item("vinted-ventes", Truck, c.toShip, "warn"),
         item("comptabilite", Calculator),
-        item("vinted-planning", CalendarClock),
       ],
     },
   ];

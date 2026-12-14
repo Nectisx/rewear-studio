@@ -192,11 +192,14 @@ export function Dashboard() {
           </h2>
           {!ready ? (
             <div className="mt-4 h-24 animate-pulse-soft rounded-lg bg-white/[0.03]" />
-          ) : todos.length === 0 ? (
-            <p className="mt-3 text-[13.5px] text-fg-muted">{real.length ? "Rien d'urgent : tout est à jour." : "Ajoutez vos premiers articles pour commencer."}</p>
+          ) : todos.length <= 1 ? (
+            <p className="mt-3 text-[13.5px] text-fg-muted">
+              {todos.length ? "Rien d'autre pour l'instant : commencez par la tâche du bandeau." : real.length ? "Rien d'urgent : tout est à jour." : "Ajoutez vos premiers articles pour commencer."}
+            </p>
           ) : (
             <ul className="mt-3 grid grid-cols-1 gap-1">
-              {todos.map((t) => (
+              {/* la première tâche est déjà dans le bandeau */}
+              {todos.slice(1).map((t) => (
                 <li key={t.id}>
                   <Link href={t.href} className="focus-ring group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-white/[0.04]" data-testid={`todo-${t.id}`}>
                     <span

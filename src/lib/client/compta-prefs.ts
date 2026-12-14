@@ -32,12 +32,10 @@ const DEFAULTS: ComptaPrefs = {
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 
-function load(): ComptaPrefs {
-  if (typeof window === "undefined") return DEFAULTS;
+function parse(raw: unknown): ComptaPrefs {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return DEFAULTS;
-    const p = JSON.parse(raw) as Partial<ComptaPrefs>;
+    if (!raw || typeof raw !== "object") return DEFAULTS;
+    const p = raw as Partial<ComptaPrefs>;
     const c = (p.compta ?? {}) as Partial<ComptaSettings>;
     const l = (p.labels ?? {}) as Partial<LabelOptions>;
     const e = (p.entreprise ?? {}) as Partial<ComptaPrefs["entreprise"]>;
@@ -64,21 +62,66 @@ function load(): ComptaPrefs {
   }
 }
 
-export const useComptaPrefs = create<ComptaPrefs>(() => DEFAULTS);
-let loaded = false;
-export function initComptaPrefs() {
-  if (loaded) return;
-  loaded = true;
-  useComptaPrefs.setState(load());
+function loadLocal(): ComptaPrefs {
+  if (typeof window === "undefined") return DEFAULTS;
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? parse(JSON.parse(raw)) : DEFAULTS;
+  } catch {
+    return DEFAULTS;
+  }
 }
 
-export function setComptaPrefs(patch: Partial<ComptaPrefs>) {
-  useComptaPrefs.setState(patch);
+const SERVER = "/api/store/prefs?k=compta";
+
+/**
+ * Copie de référence : le stock du PC (sauvegardé avec lui, partagé entre navigateurs et téléphones reliés).
+ * Le navigateur garde une copie pour l'affichage immédiat, et sert seul si le stockage sur le PC est coupé.
+ */
+async function loadServer() {
+  try {
+    const r = await fetch(SERVER, { cache: "no-store" });
+    if (!r.ok) return;
+    const { value } = (await r.json()) as { value: unknown };
+    if (value) {
+      const next = parse(value);
+      useComptaPrefs.setState(next);
+      writeLocal();
+    } else if (localStorage.getItem(KEY)) {
+      // premier lancement avec cette version : les réglages du navigateur partent sur le PC
+      void saveServer();
+    }
+  } catch {
+    // PC injoignable : copie du navigateur
+  }
+}
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+function saveServer() {
+  return fetch(SERVER, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(useComptaPrefs.getState()) }).catch(() => undefined);
+}
+function writeLocal() {
   try {
     localStorage.setItem(KEY, JSON.stringify(useComptaPrefs.getState()));
   } catch {
     // stockage indisponible : réglage gardé pour la session
   }
+}
+
+export const useComptaPrefs = create<ComptaPrefs>(() => DEFAULTS);
+let loaded = false;
+export function initComptaPrefs() {
+  if (loaded) return;
+  loaded = true;
+  useComptaPrefs.setState(loadLocal());
+  void loadServer();
+}
+
+export function setComptaPrefs(patch: Partial<ComptaPrefs>) {
+  useComptaPrefs.setState(patch);
+  writeLocal();
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => void saveServer(), 400);
 }
 
 /** Remplit le message de prolongation. */

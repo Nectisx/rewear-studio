@@ -23,6 +23,26 @@ const STEPS = [
 const euroCheck = (v: string) => (Number.isNaN(parseEuros(v)) ? "Montant illisible (ex. 12,50)." : null);
 const countCheck = (v: string) => (v.trim() && !/^\d{1,7}$/.test(v.trim()) ? "Nombre entier attendu." : null);
 const toCount = (v: string) => (v.trim() ? Number(v.trim()) : null);
+const toInput = (t: number | null | undefined) => {
+  if (!t) return "";
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const fromInput = (v: string) => {
+  const [y, m, d] = v.split("-").map(Number);
+  return y && m && d ? new Date(y, m - 1, d, 12).getTime() : null;
+};
+
+/** Date facultative pour la comptabilité ; vide = valeur par défaut indiquée. */
+function DateField({ label, value, hint, onChange, testId }: { label: string; value: number | null | undefined; hint: string; onChange: (t: number | null) => void; testId?: string }) {
+  return (
+    <label className="grid gap-1 text-[13px]">
+      <span className="text-xs text-fg-muted">{label}</span>
+      <input type="date" value={toInput(value)} onChange={(e) => onChange(fromInput(e.target.value))} className={inputCls} data-testid={testId} />
+      {!value && <span className="text-[11px] text-fg-subtle">{hint}</span>}
+    </label>
+  );
+}
 
 export function StockPanel({ article }: { article: Article }) {
   const s = stockOf(article);
@@ -96,6 +116,11 @@ export function StockPanel({ article }: { article: Article }) {
           validate={euroCheck}
           onCommit={(v) => updateStock(article.id, { purchasePrice: parseEuros(v) })}
         />
+        {s.purchasePrice !== null && (
+          <div className="col-span-2">
+            <DateField label="Acheté le" value={s.purchasedAt} hint="Vide : date d'entrée en stock." onChange={(t) => updateStock(article.id, { purchasedAt: t })} testId="stock-purchased-at" />
+          </div>
+        )}
         <div className="col-span-2">
           <CommitField
             label="Emplacement"
@@ -131,6 +156,9 @@ export function StockPanel({ article }: { article: Article }) {
             <dd className={clsx("mt-0.5 tabular-nums", margin !== null && margin < 0 && "text-amber-200")} data-testid="stock-margin">
               {margin === null ? (s.purchasePrice === null ? "prix d'achat ?" : "—") : euros(margin)}
             </dd>
+          </div>
+          <div className="col-span-2">
+            <DateField label="Payé le (porte-monnaie Vinted)" value={s.paidAt} hint="Vide : date de vente. Sert de date d'encaissement en compta." onChange={(t) => updateStock(article.id, { paidAt: t })} testId="stock-paid-at" />
           </div>
         </dl>
       )}
