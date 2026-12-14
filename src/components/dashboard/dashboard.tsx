@@ -19,6 +19,8 @@ import { PageBody, vintedCounts } from "../shell/app-shell";
 import { BatchCard } from "./batch-card";
 import { KpiCard } from "./kpi-card";
 import { useVinted } from "@/lib/client/vinted";
+import { initComptaPrefs, useComptaPrefs } from "@/lib/client/compta-prefs";
+import { joursOuvresRestants, shipDeadline } from "@/lib/shipping";
 import { buildReview } from "@/lib/client/review";
 import { ArticleCard } from "../stock/article-card";
 import { reportImport as report, useStartWithFiles } from "../add/use-start";
@@ -52,6 +54,8 @@ export function Dashboard() {
   const migrated = useStudio((s) => s.migrated);
   const migration = useStudio((s) => s.migration);
   const vinted = useVinted((s) => s.state);
+  const extDays = useComptaPrefs((s) => s.extensionDaysByOrder);
+  useEffect(() => initComptaPrefs(), []);
   const { start, empty } = useStartWithFiles();
   const inputs = useRef<PhotoInputsHandle>(null);
 
@@ -94,6 +98,21 @@ export function Dashboard() {
     const alerts = computeAlerts(all, photosMap, 0);
     const ship = alerts.find((a) => a.kind === "expedier");
     if (ship) out.push({ id: "expedier", icon: Truck, tone: "urgent", title: ship.title, detail: ship.detail, href: PAGES["vinted-ventes"].href, cta: "Voir les ventes" });
+    // délai d'envoi Vinted : le colis le plus pressé, prolongation comprise
+    const due = (vinted?.orders ?? [])
+      .filter((o) => o.status === "a_expedier")
+      .map((o) => joursOuvresRestants(shipDeadline(o.at, extDays[o.id] ?? 0), vinted?.now ?? 0))
+      .sort((a, b) => a - b)[0];
+    if (due !== undefined && due <= 1)
+      out.unshift({
+        id: "delai",
+        icon: CircleAlert,
+        tone: "urgent",
+        title: due < 0 ? "Délai d'envoi dépassé" : due === 0 ? "Un colis doit partir aujourd'hui" : "Un colis doit partir demain",
+        detail: "Expédiez-le, ou demandez une prolongation à l'acheteur depuis Ventes et expéditions.",
+        href: PAGES["vinted-ventes"].href,
+        cta: due < 0 ? "Voir" : "Expédier ou prolonger",
+      });
     const err = alerts.find((a) => a.kind === "erreurs");
     if (err) out.push({ id: "erreurs", icon: CircleAlert, tone: "urgent", title: err.title, detail: err.detail, href: "/stock?statut=a-completer", cta: "Voir" });
     if (c.offers) out.push({ id: "offres", icon: HandCoins, tone: "action", title: `${c.offers} ${plural(c.offers, "offre reçue", "offres reçues")}`, detail: "Avec un conseil selon votre prix plancher.", href: PAGES["vinted-offres"].href, cta: "Répondre" });
@@ -107,7 +126,7 @@ export function Dashboard() {
     for (const a of alerts.filter((x) => x.kind === "dormant" || x.kind === "sans_favori"))
       out.push({ id: a.kind, icon: Lightbulb, tone: "info", title: a.title, detail: a.detail, href: "/stock?statut=en-ligne", cta: "Voir" });
     return out.slice(0, 5);
-  }, [ready, vinted, all, photosMap, toReview, counts, storage, real.length]);
+  }, [ready, vinted, all, photosMap, toReview, counts, storage, real.length, extDays]);
 
   return (
     <PageBody>

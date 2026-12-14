@@ -18,7 +18,7 @@ import { roundPrice } from "@/lib/listing/price";
 import { CONDITIONS } from "@/lib/constants";
 import { stockCsv } from "@/lib/csv";
 import { useVinted, vintedAction } from "@/lib/client/vinted";
-import { ageInfo, euros, foldText, LIFECYCLE_ORDER, lifecycleOf, stockOf, type Lifecycle } from "@/lib/stock";
+import { ageInfo, euros, foldText, LIFECYCLE_ORDER, lifecycleOf, parseEuros, splitLot, stockOf, type Lifecycle } from "@/lib/stock";
 import { STATUSES, statusFromSlug } from "@/lib/status";
 import { PAGES } from "@/lib/nav";
 import type { Article } from "@/lib/types";
@@ -263,6 +263,13 @@ export function StockPage() {
     toast.success(`${list.length} article${list.length > 1 ? "s" : ""} exporté${list.length > 1 ? "s" : ""}.`, { description: "Fichier CSV pour Excel ou LibreOffice (séparateur point-virgule)." });
   }
 
+  /** Lot acheté d'un coup : prix réparti à parts égales (au centime), date d'achat commune. */
+  function lotAll(total: number, date: number | null) {
+    const shares = splitLot(total, selected.length);
+    selected.forEach((a, i) => updateStock(a.id, { purchasePrice: shares[i], ...(date ? { purchasedAt: date } : {}) }));
+    toast.success(`Lot de ${euros(total)} réparti sur ${selected.length} article${selected.length > 1 ? "s" : ""}.`, { description: `${euros(shares[0])} par article.` });
+  }
+
   function moveAll(location: string) {
     for (const a of selected) updateStock(a.id, { location });
     toast.success(`Emplacement « ${location || "aucun"} » appliqué à ${selected.length} article${selected.length > 1 ? "s" : ""}.`);
@@ -365,6 +372,7 @@ export function StockPage() {
               </Button>
               <PlanButton disabled={!canPlan} onPlan={(at) => void planAll(at)} />
               <MoveButton onMove={moveAll} />
+              <LotButton count={selected.length} onApply={lotAll} />
               <PriceButton onApply={priceAll} />
               <ConditionButton onApply={conditionAll} />
               <StageButton onApply={stageAll} />
@@ -614,6 +622,41 @@ function MoveButton({ onMove }: { onMove: (loc: string) => void }) {
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+function LotButton({ count, onApply }: { count: number; onApply: (total: number, date: number | null) => void }) {
+  const [value, setValue] = useState("");
+  const [date, setDate] = useState("");
+  const total = parseEuros(value);
+  return (
+    <BulkPopover icon={<Tags className="size-3.5" />} label="Prix du lot" testId="bulk-lot">
+      {(close) => (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (total === null || Number.isNaN(total) || total <= 0) return;
+            const [y, m, d] = date.split("-").map(Number);
+            onApply(total, y && m && d ? new Date(y, m - 1, d, 12).getTime() : null);
+            close();
+          }}
+        >
+          <p className="text-[12.5px] text-fg-muted">Prix payé pour ces {count} articles achetés ensemble : il est réparti à parts égales en prix d&apos;achat.</p>
+          <label className="mt-2 grid gap-1.5 text-[13px]">
+            Prix total du lot (€)
+            <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" placeholder="ex. 45" className="focus-ring h-10 rounded-md border border-white/10 bg-black/30 px-2.5 text-sm tabular-nums" data-testid="bulk-lot-value" />
+          </label>
+          <label className="mt-2 grid gap-1.5 text-[13px]">
+            Acheté le (facultatif)
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="focus-ring h-10 rounded-md border border-white/10 bg-black/30 px-2.5 text-sm" />
+          </label>
+          {total !== null && !Number.isNaN(total) && total > 0 && <p className="mt-2 text-[12px] text-fg-subtle">Environ {euros(total / Math.max(1, count))} par article.</p>}
+          <Button type="submit" size="sm" variant="primary" className="mt-3 w-full">
+            Répartir
+          </Button>
+        </form>
+      )}
+    </BulkPopover>
   );
 }
 

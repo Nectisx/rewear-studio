@@ -41,6 +41,28 @@ export async function cropOrderLabel(orderId: string, opts: LabelOptions) {
   await cropAndDownload(await r.arrayBuffer(), `bordereau-${orderId}-${opts.size}.pdf`, opts);
 }
 
+/** Tous les bordereaux Vinted (ZIP de l'API officielle) réunis en un seul PDF d'étiquettes. */
+export async function cropAllLabels(opts: LabelOptions): Promise<number> {
+  const r = await fetch("/api/vinted/labels", { cache: "no-store" });
+  if (!r.ok) throw new Error(await r.text());
+  const type = r.headers.get("content-type") ?? "";
+  const buf = new Uint8Array(await r.arrayBuffer());
+  let pdfs: Uint8Array[];
+  if (type.includes("zip")) {
+    const { unzipSync } = await import("fflate");
+    pdfs = Object.entries(unzipSync(buf))
+      .filter(([name]) => /\.pdf$/i.test(name))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, v]) => v);
+  } else if (type.includes("pdf")) pdfs = [buf];
+  else throw new Error("Ces bordereaux ne sont pas des PDF (simulateur).");
+  if (!pdfs.length) throw new Error("Aucun bordereau PDF à recadrer.");
+  const { cropLabelsMany } = await import("@/lib/label-crop");
+  const out = await cropLabelsMany(pdfs, opts);
+  downloadBlob(new Blob([out as BlobPart], { type: "application/pdf" }), `bordereaux-${opts.size}.pdf`);
+  return pdfs.length;
+}
+
 /** Réglage du recadrage, mémorisé, et import de n'importe quel PDF de bordereau. */
 export function LabelTools() {
   useEffect(() => initComptaPrefs(), []);
@@ -120,7 +142,7 @@ export function LabelTools() {
  * vous-même sur Vinted (page de la commande), puis vous la notez ici.
  */
 function ExtendDialog({ order, articleName, open, onOpenChange }: { order: Order; articleName: string; open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { extensionMessage, extensionDays, extensions } = useComptaPrefs();
+  const { extensionMessage, extensionDays, extensions, extensionDaysByOrder } = useComptaPrefs();
   const text = fillExtensionMessage(extensionMessage, { pseudo: order.buyer, article: articleName, jours: extensionDays });
   return (
     <Dialog
@@ -133,8 +155,8 @@ function ExtendDialog({ order, articleName, open, onOpenChange }: { order: Order
           <Button
             variant="ghost"
             onClick={() => {
-              setComptaPrefs({ extensions: { ...extensions, [order.id]: Date.now() } });
-              toast.success("Prolongation notée", { description: "Elle apparaît sur la commande." });
+              setComptaPrefs({ extensions: { ...extensions, [order.id]: Date.now() }, extensionDaysByOrder: { ...extensionDaysByOrder, [order.id]: extensionDays } });
+              toast.success("Prolongation notée", { description: `+${extensionDays} jours ouvrés : la nouvelle date limite s'affiche sur la commande.` });
               onOpenChange(false);
             }}
             data-testid="extend-done"

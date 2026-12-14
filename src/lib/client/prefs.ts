@@ -23,10 +23,12 @@ export interface ListingPrefs {
   defaultRayon: Rayon | null;
   /** Marge minimale au-dessus du prix d'achat, en euros : le prix conseillé ne descend jamais en dessous. */
   minMargin: number;
+  /** Photo express en série : un article par photo. */
+  expressSeries: boolean;
 }
 
 const KEY = "rewear-prefs-v1";
-const DEFAULTS: ListingPrefs = { snippets: [], defaultRayon: null, minMargin: 3 };
+const DEFAULTS: ListingPrefs = { snippets: [], defaultRayon: null, minMargin: 3, expressSeries: false };
 
 function cleanSnippets(v: unknown): Snippet[] {
   if (!Array.isArray(v)) return [];
@@ -60,6 +62,7 @@ function load(): ListingPrefs {
         snippets: cleanSnippets(p.snippets),
         defaultRayon: p.defaultRayon === "Femmes" || p.defaultRayon === "Hommes" || p.defaultRayon === "Enfants" ? p.defaultRayon : null,
         minMargin: typeof p.minMargin === "number" && p.minMargin >= 0 && p.minMargin < 1000 ? p.minMargin : DEFAULTS.minMargin,
+        expressSeries: p.expressSeries === true,
       };
     }
   } catch {

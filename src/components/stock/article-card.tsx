@@ -1,5 +1,6 @@
 "use client";
 
+import { scoreListing } from "@/lib/listing/listing-score";
 import Link from "next/link";
 import clsx from "clsx";
 import { Check, Clock3, Eye, FlaskConical, Heart, Images, MapPin, Trash2 } from "lucide-react";
@@ -43,6 +44,7 @@ export function ArticleCard({
   const title = articleTitle(article);
   const price = article.pricing?.askingPrice ?? null;
   const reasons = reasonsOf(article, photosMap);
+  const ls = scoreListing(article, photos);
   return (
     <li
       className={clsx("card group relative overflow-hidden animate-fade-up transition-shadow hover:shadow-lg hover:shadow-black/30", selected && "ring-2 ring-primary/70")}
@@ -98,6 +100,14 @@ export function ArticleCard({
               </span>
             )}
           </p>
+          {!article.demo && stock.stage !== "vendu" && stock.stage !== "expedie" && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px]" data-testid="card-listing-score" title={ls.tips.length ? `Pour gagner des points : ${ls.tips.slice(0, 2).map((t) => `${t.text} (+${t.points})`).join(" ; ")}` : "Annonce complète"}>
+              <span className={clsx("rounded-full px-1.5 py-0.5 font-medium tabular-nums", ls.score >= 80 ? "bg-primary/15 text-primary" : ls.score >= 50 ? "bg-amber-200/10 text-amber-100" : "bg-red-400/10 text-red-200")}>
+                {ls.score}/100
+              </span>
+              <span className="min-w-0 truncate text-fg-subtle">{ls.tips[0] ? `${ls.tips[0].text} (+${ls.tips[0].points})` : "Annonce complète"}</span>
+            </p>
+          )}
           {reasons.length > 0 && (
             <p className="mt-1.5 line-clamp-2 text-[11.5px] text-amber-100/90" data-testid="card-reasons">
               {reasons.join(" · ")}

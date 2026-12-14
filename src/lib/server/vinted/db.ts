@@ -1,5 +1,6 @@
 import "server-only";
 import { getRecord, meta, putRecord, randomToken, setMeta, store } from "../store/db";
+import { sendAlert } from "../alerts";
 import type { Article } from "@/lib/types";
 import {
   DEFAULT_SETTINGS,
@@ -206,6 +207,8 @@ export function journalEntries(limit = 300): JournalEntry[] {
 
 export function notify(at: number, kind: Notification["kind"], title: string, detail: string, articleId: string | null) {
   notifications.put({ id: vid("n"), at, kind, title, detail, articleId, read: false });
+  // alerte Discord (téléphone), jamais pour les faux acheteurs du simulateur
+  if (getSettings().connector !== "simulateur") sendAlert(kind, title, detail);
 }
 
 /** Simulateur : réactions d'acheteurs programmées (heure simulée). */

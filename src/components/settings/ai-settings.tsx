@@ -12,6 +12,7 @@ import { Notice } from "../ui/primitives";
 import { PageBody, PageHeader, Panel } from "../shell/app-shell";
 import { PhoneLinkDialog } from "../phone-link";
 import { DataPanel, UsagePanel } from "../data-privacy";
+import { AlertsPanel } from "./alerts-panel";
 import { ExtensionPanel } from "./extension-panel";
 import { BackupCard } from "./backup-card";
 
@@ -102,6 +103,7 @@ export function AiSettings() {
           </Button>
         </Panel>
         <ExtensionPanel local={storage?.mode === "pc" && !!storage.local} />
+        {storage?.mode === "pc" && <AlertsPanel local={!!storage.local} />}
         {storage?.mode === "pc" && <BackupCard local={!!storage.local} />}
         <div className="card p-4 xl:col-span-2">
           <UsagePanel />

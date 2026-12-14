@@ -51,6 +51,14 @@ export function ageInfo(a: Article, now = Date.now()): { days: number; label: st
 }
 
 /** Marge brute (prix de vente − prix d'achat), si les deux sont connus. */
+/** Répartit un montant à parts égales, au centime près (le reste va aux premières parts). */
+export function splitLot(total: number, n: number): number[] {
+  if (n <= 0) return [];
+  const cents = Math.round(total * 100);
+  const base = Math.floor(cents / n);
+  return Array.from({ length: n }, (_, i) => (base + (i < cents - base * n ? 1 : 0)) / 100);
+}
+
 export function marginOf(s: StockInfo): number | null {
   return s.salePrice !== null && s.purchasePrice !== null ? Math.round((s.salePrice - s.purchasePrice) * 100) / 100 : null;
 }

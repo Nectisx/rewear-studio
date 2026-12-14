@@ -3,7 +3,7 @@ import { meta, setMeta } from "@/lib/server/store/db";
 import { storeGuard } from "@/lib/server/store/access";
 
 /** Réglages gardés dans le stock du PC (comptabilité, bordereaux…), pour ne pas les perdre en changeant de navigateur. */
-const KEYS = new Set(["compta"]);
+const KEYS = new Set(["compta", "alertes"]);
 const MAX = 64_000;
 const headers = { "Cache-Control": "no-store" };
 

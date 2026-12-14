@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { DEFAULT_COMPTA, type ComptaSettings } from "../compta";
+import { DEFAULT_COMPTA, type ComptaSettings, type Depense } from "../compta";
 import { DEFAULT_LABEL_OPTIONS, LABEL_SIZES, type LabelOptions } from "../label-crop";
 
 /** Réglages de la comptabilité, des bordereaux et de la prolongation du délai d'envoi, gardés dans ce navigateur. */
@@ -15,6 +15,11 @@ export interface ComptaPrefs {
   extensionDays: number;
   /** Prolongations demandées, par commande (date de la demande). */
   extensions: Record<string, number>;
+  /** Jours ouvrés obtenus, par commande. */
+  extensionDaysByOrder: Record<string, number>;
+  depenses: Depense[];
+  /** Objectif de chiffre d'affaires par mois (null : aucun). */
+  objectifMensuel: number | null;
 }
 
 export const DEFAULT_EXTENSION_MESSAGE =
@@ -28,6 +33,9 @@ const DEFAULTS: ComptaPrefs = {
   extensionMessage: DEFAULT_EXTENSION_MESSAGE,
   extensionDays: 5,
   extensions: {},
+  extensionDaysByOrder: {},
+  depenses: [],
+  objectifMensuel: null,
 };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -56,6 +64,17 @@ function parse(raw: unknown): ComptaPrefs {
       extensionMessage: str(p.extensionMessage, 400) || DEFAULT_EXTENSION_MESSAGE,
       extensionDays: typeof p.extensionDays === "number" && p.extensionDays >= 1 && p.extensionDays <= 10 ? Math.round(p.extensionDays) : 5,
       extensions: p.extensions && typeof p.extensions === "object" ? Object.fromEntries(Object.entries(p.extensions).filter(([, v]) => typeof v === "number").slice(-500)) : {},
+      depenses: Array.isArray(p.depenses)
+        ? p.depenses
+            .filter((d): d is Depense => !!d && typeof d === "object" && typeof d.id === "string" && typeof d.date === "number" && typeof d.montant === "number")
+            .slice(-2000)
+            .map((d) => ({ id: d.id.slice(0, 40), date: d.date, libelle: str(d.libelle, 120), categorie: str(d.categorie, 40) || "Autre", montant: Math.round(d.montant * 100) / 100 }))
+        : [],
+      objectifMensuel: typeof p.objectifMensuel === "number" && p.objectifMensuel > 0 && p.objectifMensuel < 1e7 ? p.objectifMensuel : null,
+      extensionDaysByOrder:
+        p.extensionDaysByOrder && typeof p.extensionDaysByOrder === "object"
+          ? Object.fromEntries(Object.entries(p.extensionDaysByOrder).filter(([, v]) => typeof v === "number" && v >= 0 && v <= 10).slice(-500))
+          : {},
     };
   } catch {
     return DEFAULTS;

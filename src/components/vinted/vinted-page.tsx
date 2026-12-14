@@ -33,6 +33,7 @@ import {
   ShieldCheck,
   Store,
   Trash2,
+  Printer,
   Truck,
   X,
 } from "lucide-react";
@@ -48,8 +49,9 @@ import { saveVintedSettings, useVinted, useVintedPolling, vintedAccount, vintedA
 import { loadOntology, prepareVintedPhotos, photosSignature, setProMapping, suggestMapping, useOntology } from "@/lib/client/vinted-pro";
 import { articlePhotos, missingReasons } from "@/lib/client/store";
 import { FinalThumb } from "../final-thumb";
-import { cropOrderLabel, ExtendButton, LabelTools } from "./shipping-tools";
+import { cropAllLabels, cropOrderLabel, ExtendButton, LabelTools } from "./shipping-tools";
 import { useComptaPrefs } from "@/lib/client/compta-prefs";
+import { joursOuvresRestants, shipDeadline } from "@/lib/shipping";
 import { mappingOf, packageOptions, proBrand, proProblems, sizeOptions } from "@/lib/vinted/pro";
 import { Button } from "../ui/button";
 import { ConfirmDialog, Notice, Toggle } from "../ui/primitives";
@@ -1709,6 +1711,19 @@ function SalesTab({ state, articles }: { state: VintedState; articles: Record<st
   );
 }
 
+/** Date limite d'envoi d'un colis, en couleur quand elle approche. */
+function ShipDeadline({ at, extra, now }: { at: number; extra: number; now: number }) {
+  const dl = shipDeadline(at, extra);
+  const left = joursOuvresRestants(dl, now);
+  const date = new Date(dl).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  return (
+    <p className={clsx("mt-1 text-[12px] font-medium", left < 0 ? "text-red-300" : left <= 1 ? "text-amber-200" : "text-fg-muted")} data-testid="ship-deadline">
+      {left < 0 ? `Délai dépassé depuis le ${date}` : left === 0 ? `À envoyer aujourd'hui (${date})` : `À envoyer avant le ${date} · ${left} jour${left > 1 ? "s" : ""} ouvré${left > 1 ? "s" : ""}`}
+      {extra > 0 && ` (prolongé de ${extra} j)`}
+    </p>
+  );
+}
+
 const articleTitle = (articles: Record<string, Article>, id: string | undefined) => {
   const a = id ? articles[id] : null;
   return a ? a.listing.title || a.fields.type.value || "ton article" : "ton article";
@@ -1717,6 +1732,7 @@ const articleTitle = (articles: Record<string, Article>, id: string | undefined)
 function SalesList({ state, articles }: { state: VintedState; articles: Record<string, Article> }) {
   const labelOpts = useComptaPrefs((s) => s.labels);
   const extensions = useComptaPrefs((s) => s.extensions);
+  const extDays = useComptaPrefs((s) => s.extensionDaysByOrder);
   const toShip = state.orders.filter((o) => o.status === "a_expedier");
   const withLabel = toShip.filter((o) => o.labelCode?.startsWith("SIM-") || o.remoteId);
   const remote = withLabel.some((o) => o.remoteId);
@@ -1746,6 +1762,21 @@ function SalesList({ state, articles }: { state: VintedState; articles: Record<s
               Tous les bordereaux ({withLabel.length})
             </a>
           )}
+          {remote && (
+            <Button
+              size="sm"
+              icon={<Printer className="size-3.5" />}
+              onClick={() =>
+                void cropAllLabels(labelOpts).then(
+                  (n) => toast.success(`${n} bordereau${n > 1 ? "x" : ""} réunis`, { description: "Un seul PDF, une étiquette par page : à imprimer à 100 %." }),
+                  (e: unknown) => toast.error("Recadrage impossible", { description: e instanceof Error ? e.message : undefined }),
+                )
+              }
+              data-testid="labels-all-crop"
+            >
+              Tous, pour imprimante d&apos;étiquettes
+            </Button>
+          )}
         </div>
       )}
     <ul className="grid gap-3">
@@ -1761,6 +1792,7 @@ function SalesList({ state, articles }: { state: VintedState; articles: Record<s
               {o.tracking && ` · ${o.carrier ?? "transporteur"} ${o.tracking}`}
               {extensions[o.id] && o.status !== "expedie" && ` · prolongation demandée ${when(extensions[o.id], state.now)}`}
             </p>
+            {o.status === "a_expedier" && <ShipDeadline at={o.at} extra={extDays[o.id] ?? 0} now={state.now} />}
           </div>
           <div className="flex flex-wrap gap-2">
             {o.remoteId && (

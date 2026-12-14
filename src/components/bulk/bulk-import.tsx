@@ -6,7 +6,8 @@ import clsx from "clsx";
 import { Combine, FolderOpen, Images, RotateCcw, Scissors, Smartphone, Sparkles, Trash2, Undo2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { MAX_PHOTOS_PER_ARTICLE, ROLE_LABELS } from "@/lib/constants";
-import { useStudio } from "@/lib/client/store";
+import { getArticle, useStudio } from "@/lib/client/store";
+import { estimateBatch, startBatch } from "@/lib/client/batch";
 import {
   addBulkFiles,
   clearErrors,
@@ -93,14 +94,28 @@ export function BulkImport() {
   const preparing = bulk.preparing;
   const exifShare = total ? Object.values(photos).filter((p) => p.timeSource === "exif").length / total : 0;
 
-  async function create() {
+  async function create(prepare = false) {
     setCreating(true);
     try {
       const { ids, photos: n } = await createArticlesFromBulk();
-      toast.success(`${ids.length} article${ids.length > 1 ? "s" : ""} créé${ids.length > 1 ? "s" : ""} (${n} photos).`, {
-        description: "Rôles devinés d'après les photos. Lancez la préparation du lot depuis « Traitement par lot ».",
-        duration: 7000,
-      });
+      const created = `${ids.length} article${ids.length > 1 ? "s" : ""} créé${ids.length > 1 ? "s" : ""} (${n} photos).`;
+      if (prepare) {
+        // « Tout préparer » : lancé tout de suite seulement si rien n'est payant ; sinon le coût s'affiche sur l'accueil avant le clic
+        const opts = { autoBackground: true, dewrinkleMain: false, write: true };
+        const est = estimateBatch(ids.map((id) => getArticle(id)).filter((a) => !!a), opts, useStudio.getState().caps);
+        if (est.usd === 0) {
+          void startBatch(ids, opts);
+          toast.success(created, { description: "Préparation lancée : détourage, lumière, cadrage et annonces. Suivez la barre sur l'accueil.", duration: 7000 });
+        } else
+          toast.message(created, {
+            description: "La préparation utilise un service payant : le coût prévu s'affiche dans « Traitement par lot », lancez-la d'un clic.",
+            duration: 9000,
+          });
+      } else
+        toast.success(created, {
+          description: "Rôles devinés d'après les photos. Lancez la préparation du lot depuis « Traitement par lot ».",
+          duration: 7000,
+        });
       router.push("/");
     } catch (e) {
       toast.error("Création impossible.", { description: e instanceof Error ? e.message : undefined });
@@ -344,16 +359,28 @@ export function BulkImport() {
             <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => setConfirmDiscard(true)} disabled={!!preparing || creating}>
               Tout annuler
             </Button>
-            <Button
-              variant="primary"
-              size="lg"
-              icon={<Sparkles className="size-4" />}
-              loading={creating}
-              onClick={() => void create()}
-              disabledReason={preparing ? "Préparation des photos en cours." : blocked ? `Un groupe dépasse ${MAX_PHOTOS_PER_ARTICLE} photos.` : !bulk.groups.length ? "Aucun groupe." : null}
-            >
-              Créer {bulk.groups.length} article{bulk.groups.length > 1 ? "s" : ""}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="lg"
+                loading={creating}
+                onClick={() => void create()}
+                disabledReason={preparing ? "Préparation des photos en cours." : blocked ? `Un groupe dépasse ${MAX_PHOTOS_PER_ARTICLE} photos.` : !bulk.groups.length ? "Aucun groupe." : null}
+                data-testid="bulk-create"
+              >
+                Créer seulement
+              </Button>
+              <Button
+                variant="primary"
+                size="lg"
+                icon={<Sparkles className="size-4" />}
+                loading={creating}
+                onClick={() => void create(true)}
+                disabledReason={preparing ? "Préparation des photos en cours." : blocked ? `Un groupe dépasse ${MAX_PHOTOS_PER_ARTICLE} photos.` : !bulk.groups.length ? "Aucun groupe." : null}
+                data-testid="bulk-create-prepare"
+              >
+                Créer {bulk.groups.length} article{bulk.groups.length > 1 ? "s" : ""} et tout préparer
+              </Button>
+            </div>
           </div>
         </div>
       )}

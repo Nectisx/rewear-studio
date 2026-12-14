@@ -55,8 +55,18 @@ function zoneBox(zone: Exclude<LabelZone, "auto">, w: number, h: number) {
 
 /** Recadre chaque page du PDF et renvoie un nouveau PDF, une étiquette par page. */
 export async function cropLabels(pdf: Uint8Array | ArrayBuffer, opts: LabelOptions = DEFAULT_LABEL_OPTIONS): Promise<Uint8Array> {
-  const src = await PDFDocument.load(pdf, { ignoreEncryption: true });
+  return cropLabelsMany([pdf], opts);
+}
+
+/** Plusieurs bordereaux (un PDF par commande) réunis dans un seul PDF d'étiquettes, prêt à imprimer d'un coup. */
+export async function cropLabelsMany(pdfs: (Uint8Array | ArrayBuffer)[], opts: LabelOptions = DEFAULT_LABEL_OPTIONS): Promise<Uint8Array> {
   const out = await PDFDocument.create();
+  for (const pdf of pdfs) await addLabels(out, pdf, opts);
+  return out.save();
+}
+
+async function addLabels(out: PDFDocument, pdf: Uint8Array | ArrayBuffer, opts: LabelOptions) {
+  const src = await PDFDocument.load(pdf, { ignoreEncryption: true });
   const size = LABEL_SIZES[opts.size];
   const W = size.w * MM;
   const H = size.h * MM;
@@ -84,5 +94,4 @@ export async function cropLabels(pdf: Uint8Array | ArrayBuffer, opts: LabelOptio
     else if (rot === 90) p.drawPage(embedded, { x: ox + rw * s, y: oy, xScale: s, yScale: s, rotate: degrees(90) });
     else p.drawPage(embedded, { x: ox, y: oy + rh * s, xScale: s, yScale: s, rotate: degrees(-90) });
   }
-  return out.save();
 }

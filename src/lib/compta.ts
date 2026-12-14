@@ -60,6 +60,21 @@ const TAUX = {
 
 export const PLAFOND_VENTE = 203_100;
 
+/** Dépense de l'activité hors marchandise (emballages, envois…), pour le bénéfice réel. */
+export interface Depense {
+  id: string;
+  date: number;
+  libelle: string;
+  categorie: string;
+  montant: number;
+}
+
+export const CATEGORIES_DEPENSE = ["Emballages", "Envois", "Frais Vinted", "Matériel", "Autre"] as const;
+
+export function totalDepenses(depenses: Depense[], from: number, to: number): number {
+  return Math.round(depenses.filter((d) => d.date >= from && d.date < to).reduce((t, d) => t + d.montant, 0) * 100) / 100;
+}
+
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
 export interface Periode {
@@ -266,6 +281,13 @@ export function registreAchatsCsv(achats: Achat[], year: number, entete: string[
     ...list.map((a) => [dateFr(a.date), a.ref, a.fournisseur ?? "", a.libelle, euro(a.montant), a.reglement ?? ""]),
     ["", "", "", "Total", euro(total), ""],
   ]);
+}
+
+/** Dépenses de l'année (hors marchandise), triées par date. */
+export function depensesCsv(depenses: Depense[], year: number, entete: string[][] = []): string {
+  const list = depenses.filter((d) => new Date(d.date).getFullYear() === year).sort((a, b) => a.date - b.date);
+  const total = list.reduce((t, d) => t + d.montant, 0);
+  return csv([...entete, ["Date", "Catégorie", "Libellé", "Montant (€)"], ...list.map((d) => [dateFr(d.date), d.categorie, d.libelle, euro(d.montant)]), ["", "", "Total", euro(total)]]);
 }
 
 /** Déclarations de l'année, une ligne par période (à garder avec les justificatifs). */

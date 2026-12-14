@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { autoZone, cropLabels } from "@/lib/label-crop";
+import { autoZone, cropLabels, cropLabelsMany } from "@/lib/label-crop";
 
 async function pdf(...sizes: [number, number][]) {
   const d = await PDFDocument.create();
@@ -28,6 +28,11 @@ describe("bordereaux pour imprimante d'étiquettes", () => {
     d.addPage([595.28, 841.89]);
     const out = await PDFDocument.load(await cropLabels(await d.save()));
     expect(out.getPageCount()).toBe(1);
+  });
+
+  it("plusieurs bordereaux réunis dans un seul PDF", async () => {
+    const out = await PDFDocument.load(await cropLabelsMany([await pdf([595.28, 841.89]), await pdf([595.28, 841.89], [595.28, 841.89])]));
+    expect(out.getPageCount()).toBe(3);
   });
 
   it("format 4 × 6 pouces", async () => {

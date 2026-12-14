@@ -2,6 +2,7 @@
 
 import { VintedSection } from "./vinted-section";
 import { SnippetBar } from "./snippets";
+import { DictateButton } from "./dictate-button";
 import { FAMILY_LABELS, localTypeMismatch, photoSilhouette, TYPE_CHOICES, type Family } from "@/lib/client/typecheck";
 import { useId, useMemo, useState } from "react";
 import clsx from "clsx";
@@ -266,7 +267,9 @@ export function ListingPanel({
         <SectionTitle
           id="fields-title"
           action={
-            suggestedVisual.length ? (
+            <div className="flex items-center gap-1">
+            <DictateButton article={article} />
+            {suggestedVisual.length ? (
               <Button
                 size="sm"
                 variant="ghost"
@@ -282,7 +285,8 @@ export function ListingPanel({
               >
                 Confirmer le visible ({suggestedVisual.length})
               </Button>
-            ) : null
+            ) : null}
+            </div>
           }
         >
           Informations de l&apos;article

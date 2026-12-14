@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { setPrefs, usePrefs } from "@/lib/client/prefs";
 import Link from "next/link";
 import { ArrowRight, Camera, FolderOpen, Images, Layers, Lock, Plus, Smartphone, Upload, Zap } from "lucide-react";
 import { useStudio } from "@/lib/client/store";
@@ -19,6 +20,8 @@ export function AddPage() {
   const inputs = useRef<PhotoInputsHandle>(null);
   /** Le prochain choix de fichiers vient-il de la carte « Photo express » ? */
   const express = useRef(false);
+  const perPhoto = usePrefs((s) => s.expressSeries);
+  const togglePerPhoto = (v: boolean) => setPrefs({ expressSeries: v });
   const [phoneOpen, setPhoneOpen] = useState(false);
   const phoneOk = storage?.mode === "pc" && storage.local;
   const open = (kind: "gallery" | "camera", isExpress: boolean) => {
@@ -42,11 +45,11 @@ export function AddPage() {
         onFiles={(files, opts) => {
           const isExpress = express.current;
           express.current = false;
-          start(files, { ...opts, express: isExpress });
+          start(files, { ...opts, express: isExpress, perPhoto: isExpress && perPhoto });
         }}
       />
       <DropZone
-        onFiles={(files, o) => start(files, { ...o, express: !o?.folder })}
+        onFiles={(files, o) => start(files, { ...o, express: !o?.folder, perPhoto })}
         label="Déposer une photo pour la transformer en photo de studio"
         className="card mb-4 flex flex-col gap-4 border-primary/30 bg-primary/[0.04] p-5 transition-colors sm:flex-row sm:items-center"
         activeClassName="!border-primary/70 bg-primary/[0.08]"
@@ -60,6 +63,10 @@ export function AddPage() {
             Prenez l&apos;article tel qu&apos;il est, posé sur le lit ou au sol : fond remplacé, lumière et cadrage corrigés, format Vinted, sans studio ni éclairage. Couleur, coupe, défauts
             et logo restent ceux de la photo. Une note sur 10 dit ce qu&apos;il reste à corriger.
           </p>
+          <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 text-[12.5px] text-fg-muted">
+            <input type="checkbox" checked={perPhoto} onChange={(e) => togglePerPhoto(e.target.checked)} className="size-4 accent-[var(--color-primary)]" data-testid="express-series" />
+            En série : plusieurs photos = un article par photo (30 au plus)
+          </label>
           {privacy && (
             <p className="mt-2 inline-flex items-start gap-1.5 text-[12px] text-fg-subtle">
               <Lock className="mt-0.5 size-3 shrink-0" aria-hidden /> {privacy}

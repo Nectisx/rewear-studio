@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { strToU8, zipSync } from "fflate";
-import { Copy, Download, ExternalLink, FileSpreadsheet, Landmark, Receipt } from "lucide-react";
+import { Copy, Download, ExternalLink, FileSpreadsheet, FileText, Landmark, Receipt } from "lucide-react";
 import { toast } from "sonner";
 import {
   bilanAnnuel,
   declaration,
   declarationsCsv,
+  depensesCsv,
   enteteRegistre,
   livreRecettesCsv,
   periodeADeclarer,
@@ -23,11 +24,12 @@ import { initComptaPrefs, setComptaPrefs, useComptaPrefs } from "@/lib/client/co
 import { useStudio } from "@/lib/client/store";
 import { useVinted } from "@/lib/client/vinted";
 import { downloadBlob } from "@/lib/client/util";
-import { euros } from "@/lib/stock";
+import { euros, parseEuros } from "@/lib/stock";
 import { PAGES } from "@/lib/nav";
 import { Button } from "../ui/button";
 import { Notice, Toggle } from "../ui/primitives";
 import { PageBody, PageHeader, Panel } from "../shell/app-shell";
+import { DepensesPanel } from "./depenses-panel";
 
 const URSSAF_URL = "https://autoentrepreneur.urssaf.fr";
 const pct = (n: number) => `${(n * 100).toFixed(1).replace(".", ",")} %`;
@@ -54,7 +56,7 @@ export function ComptaPage() {
   const articles = useStudio((s) => s.articles);
   const orders = useVinted((s) => s.state?.orders);
   const prefs = useComptaPrefs();
-  const { compta, entreprise } = prefs;
+  const { compta, entreprise, depenses } = prefs;
   // l'heure n'est lue qu'une fois le stock chargé, donc au navigateur (jamais au rendu serveur)
   const now = useMemo(() => (ready ? clock() : null), [ready]);
 
@@ -81,7 +83,11 @@ export function ComptaPage() {
     [`livre-des-recettes-${y}.csv`]: livreRecettesCsv(recettes, y, entete("Livre des recettes")),
     [`registre-des-achats-${y}.csv`]: registreAchatsCsv(achats, y, entete("Registre des achats")),
     [`declarations-urssaf-${y}.csv`]: declarationsCsv(recettes, y, compta, now, entete("Déclarations Urssaf")),
+    [`depenses-${y}.csv`]: depensesCsv(depenses, y, entete("Dépenses")),
   });
+  const depAn = depenses.filter((x) => new Date(x.date).getFullYear() === y).reduce((t, x) => t + x.montant, 0);
+  const cotisAn = periodesOfYear(y, compta.periodicite).reduce((t, p) => t + declaration(recettes, p, compta, now).total, 0);
+  const benefice = Math.round((bilan.margeBrute - depAn - cotisAn) * 100) / 100;
   const csvBlob = (text: string) => new Blob([text], { type: "text/csv;charset=utf-8" });
   const downloadOne = (name: string) => downloadBlob(csvBlob(files()[name]), name);
   const downloadAll = () => {
@@ -179,6 +185,9 @@ export function ComptaPage() {
             </div>
           </div>
           <p className="mt-3 text-[12.5px] text-fg-muted">
+            Bénéfice réel {y} : <strong className="font-medium tabular-nums text-white">{euros(benefice)}</strong> (marge, moins {euros(depAn)} de dépenses et {euros(cotisAn)} de cotisations estimées)
+          </p>
+          <p className="mt-1 text-[12.5px] text-fg-muted">
             Revenus {y} à déclarer au printemps {y + 1} (formulaire 2042-C-PRO), case 5KO : <strong className="font-medium tabular-nums text-white">{bilan.case5KO.toLocaleString("fr-FR")} €</strong>
           </p>
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
@@ -196,7 +205,19 @@ export function ComptaPage() {
               );
             })}
           </div>
-          <Button className="mt-3 w-full" variant="primary" icon={<Download className="size-4" />} onClick={downloadAll} data-testid="compta-zip">
+          <Button
+            className="mt-2 w-full"
+            icon={<FileText className="size-4" />}
+            onClick={() =>
+              void import("@/lib/compta-pdf")
+                .then((m) => m.livreRecettesPdf(recettes, y, entreprise))
+                .then((b) => downloadBlob(new Blob([b as BlobPart], { type: "application/pdf" }), `livre-des-recettes-${y}.pdf`))
+            }
+            data-testid="compta-pdf"
+          >
+            Livre des recettes en PDF
+          </Button>
+          <Button className="mt-2 w-full" variant="primary" icon={<Download className="size-4" />} onClick={downloadAll} data-testid="compta-zip">
             Télécharger le dossier {y}
           </Button>
           <p className="mt-2 text-[11.5px] text-fg-subtle">Fichiers CSV qui s&apos;ouvrent dans Excel. Le livre des recettes et le registre des achats sont obligatoires en micro-entreprise.</p>
@@ -234,6 +255,20 @@ export function ComptaPage() {
                 <option value="mensuelle">Chaque mois</option>
                 <option value="trimestrielle">Chaque trimestre</option>
               </select>
+            </label>
+            <label className="grid gap-1 text-[13px] sm:col-span-2">
+              <span className="text-xs text-fg-muted">Objectif de chiffre d&apos;affaires par mois (accueil)</span>
+              <input
+                value={prefs.objectifMensuel === null ? "" : String(prefs.objectifMensuel).replace(".", ",")}
+                inputMode="decimal"
+                placeholder="ex. 600"
+                onChange={(e) => {
+                  const v = parseEuros(e.target.value);
+                  setComptaPrefs({ objectifMensuel: v !== null && !Number.isNaN(v) && v > 0 ? v : null });
+                }}
+                className={input}
+                data-testid="compta-objectif"
+              />
             </label>
             <div className="grid content-end gap-2">
               <Toggle checked={compta.acre} onChange={(v) => setCompta({ acre: v })} label="Acre" hint={compta.acre && compta.creation === null ? "Indiquez la date de début d'activité." : undefined} />
@@ -280,6 +315,10 @@ export function ComptaPage() {
             </table>
           </div>
         </Panel>
+      </div>
+
+      <div className="mt-4">
+        <DepensesPanel year={y} />
       </div>
 
       <Notice className="mt-4">
