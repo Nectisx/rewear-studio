@@ -1,5 +1,6 @@
 "use client";
 
+import { resumePendingDeletes } from "@/lib/client/undo-delete";
 import { RetireDeleteWatcher } from "./vinted/retire-delete";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
@@ -29,6 +30,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <ExtPhotosSync />
       <VintedImportSync />
       <RetireDeleteWatcher />
+      <ResumeDeletes />
       {children}
       <Toaster
         theme="dark"
@@ -47,6 +49,15 @@ export function AppProviders({ children }: { children: ReactNode }) {
 }
 
 /** Stock sur le PC : le moteur Vinted est interrogé régulièrement (ventes, messages, étapes à jour). */
+/** Termine les suppressions restées en attente quand la page a été rechargée pendant les 10 secondes d'annulation. */
+function ResumeDeletes() {
+  const ready = useStudio((s) => s.ready);
+  useEffect(() => {
+    if (ready) void resumePendingDeletes((id) => !!useStudio.getState().articles[id]);
+  }, [ready]);
+  return null;
+}
+
 function VintedSync() {
   const on = useStudio((s) => s.ready && s.storage?.mode === "pc");
   useVintedPolling(on, 15_000);

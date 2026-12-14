@@ -30,7 +30,9 @@ function typeOf(rec: VintedImport) {
 /** Ce qui manque à l'article pour refléter l'annonce : rien, la création, ou la version complète. */
 function todo(rec: VintedImport, articles: Record<string, Article>): "creer" | "completer" | null {
   if (failed.has(rec.itemId)) return null;
-  if (!rec.articleId || !articles[rec.articleId]) return rec.photos.length || rec.thumb ? "creer" : null;
+  // déjà importée puis supprimée du stock par vous : elle n'est plus recréée (sinon tout revient au rechargement)
+  if (rec.articleId && !articles[rec.articleId]) return null;
+  if (!rec.articleId) return rec.photos.length || rec.thumb ? "creer" : null;
   if (rec.importedLevel !== "complet" && rec.detailedAt && rec.photos.length) return "completer";
   return null;
 }
