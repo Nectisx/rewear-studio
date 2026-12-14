@@ -62,7 +62,7 @@ export function StockPanel({ article }: { article: Article }) {
               <span
                 className={clsx(
                   "grid size-7 place-items-center rounded-full border",
-                  here ? "border-primary bg-primary text-white" : done ? "border-emerald-300/40 bg-emerald-300/15 text-emerald-100" : "border-white/10 text-fg-subtle",
+                  here ? "border-primary bg-primary text-primary-fg" : done ? "border-emerald-300/40 bg-emerald-300/15 text-emerald-100" : "border-white/10 text-fg-subtle",
                 )}
               >
                 {done ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : <st.icon className="size-3.5" aria-hidden />}

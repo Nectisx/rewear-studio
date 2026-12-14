@@ -294,7 +294,7 @@ function PhotoTile({
             <span
               className={clsx(
                 "absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full border-2",
-                selected ? "border-primary bg-primary text-white" : "border-white/80 bg-black/40 text-transparent",
+                selected ? "border-primary bg-primary text-primary-fg" : "border-white/80 bg-black/40 text-transparent",
               )}
               aria-hidden
             >
@@ -417,7 +417,7 @@ function BulkBar({ article, photos, selection }: { article: Article; photos: Pho
           className="focus-ring inline-flex h-9 items-center gap-2 rounded-full px-2 text-[13px] font-medium hover:bg-white/[0.06]"
           aria-pressed={all}
         >
-          <span className={clsx("grid size-5 place-items-center rounded-md border-2", all ? "border-primary bg-primary text-white" : "border-white/60")}>
+          <span className={clsx("grid size-5 place-items-center rounded-md border-2", all ? "border-primary bg-primary text-primary-fg" : "border-white/60")}>
             {all ? <Check className="size-3" strokeWidth={3} /> : ids.length ? <span className="h-0.5 w-2.5 bg-white" /> : null}
           </span>
           {all ? "Tout désélectionner" : "Tout sélectionner"}

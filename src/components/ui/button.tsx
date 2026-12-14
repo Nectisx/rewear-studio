@@ -18,11 +18,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const base =
-  "focus-ring relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-[background-color,border-color,color,transform,opacity] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
+  "focus-ring relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-[background-color,border-color,color,transform,opacity,box-shadow,filter] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-primary text-white shadow-sm hover:bg-primary-dk",
-  secondary: "border border-white/10 bg-white/[0.05] text-fg hover:bg-white/[0.09] hover:border-white/15",
+  primary: "bg-[linear-gradient(180deg,#5ef2d4,#2fd6b3)] text-primary-fg font-semibold glow hover:brightness-110",
+  secondary: "border border-white/10 bg-white/[0.05] text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] hover:bg-white/[0.09] hover:border-white/20",
   outline: "border border-primary/60 text-primary hover:bg-primary/10",
   ghost: "text-fg-muted hover:bg-white/[0.06] hover:text-fg",
   danger: "border border-red-300/20 bg-red-400/10 text-red-100 hover:bg-red-400/20",

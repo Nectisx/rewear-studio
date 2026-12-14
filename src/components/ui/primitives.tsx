@@ -132,7 +132,7 @@ export function Segmented<T extends string>({
           value={o.value}
           title={o.title}
           className={clsx(
-            "focus-ring flex-1 whitespace-nowrap rounded-full px-3 font-medium text-fg-muted transition-colors hover:text-fg data-[state=on]:bg-primary data-[state=on]:text-white",
+            "focus-ring flex-1 whitespace-nowrap rounded-full px-3 font-medium text-fg-muted transition-colors hover:text-fg data-[state=on]:bg-primary data-[state=on]:text-primary-fg",
             size === "sm" ? "h-7 text-xs" : "h-9 text-[13px]",
           )}
         >

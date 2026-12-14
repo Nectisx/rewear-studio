@@ -24,7 +24,7 @@ export function SubNav({ items, active, label }: { items: { key: NavKey; label: 
             )}
           >
             {it.label}
-            {!!it.count && <span className="rounded-full bg-primary px-1.5 text-[10.5px] font-medium tabular-nums text-white">{it.count}</span>}
+            {!!it.count && <span className="rounded-full bg-primary px-1.5 text-[10.5px] font-medium tabular-nums text-primary-fg">{it.count}</span>}
           </Link>
         );
       })}

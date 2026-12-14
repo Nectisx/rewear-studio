@@ -233,7 +233,7 @@ export function QuickReview() {
                         key={c}
                         type="button"
                         onClick={() => (setValue(c), validate(c))}
-                        className={clsx("focus-ring rounded-full border px-2.5 py-1 text-xs", value === c ? "border-primary bg-primary text-white" : "border-white/10 hover:bg-white/[0.06]")}
+                        className={clsx("focus-ring rounded-full border px-2.5 py-1 text-xs", value === c ? "border-primary bg-primary text-primary-fg" : "border-white/10 hover:bg-white/[0.06]")}
                       >
                         <span className="mr-1 font-mono opacity-60">{i + 1}</span>
                         {c}

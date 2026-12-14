@@ -52,7 +52,7 @@ export function Studio({ id }: { id: string }) {
         <div>
           <p className="text-lg font-semibold">Article introuvable</p>
           <p className="mt-1 text-sm text-fg-muted">Il a peut-être été supprimé, ou il a été créé sur un autre appareil ou navigateur.</p>
-          <Link href="/" className="focus-ring mt-5 inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-white">
+          <Link href="/" className="focus-ring mt-5 inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-fg">
             <ArrowLeft className="size-4" /> Tableau de bord
           </Link>
         </div>
@@ -281,7 +281,7 @@ function StudioView({ id }: { id: string }) {
             ? {
                 kind: "publish",
                 node: (
-                  <Link href="/vinted/poster" className="focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dk">
+                  <Link href="/vinted/poster" className="focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-fg hover:bg-primary-dk">
                     <Send className="size-4" aria-hidden /> Publier
                   </Link>
                 ),
@@ -324,7 +324,7 @@ function StudioView({ id }: { id: string }) {
                 aria-current={!desktop && step === s.id ? "step" : undefined}
                 className={clsx(
                   "focus-ring inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors",
-                  !desktop && step === s.id ? "bg-primary text-white" : "text-fg-muted hover:text-fg",
+                  !desktop && step === s.id ? "bg-primary text-primary-fg" : "text-fg-muted hover:text-fg",
                 )}
               >
                 <span
@@ -355,7 +355,7 @@ function StudioView({ id }: { id: string }) {
               aria-current={step === s.id ? "step" : undefined}
               className={clsx(
                 "focus-ring flex h-11 flex-col items-center justify-center rounded-lg text-[11px] font-medium transition-colors",
-                step === s.id ? "bg-primary text-white" : "text-fg-muted hover:bg-white/[0.05]",
+                step === s.id ? "bg-primary text-primary-fg" : "text-fg-muted hover:bg-white/[0.05]",
               )}
             >
               <span className="flex items-center gap-1">

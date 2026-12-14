@@ -58,7 +58,7 @@ export function KpiCard() {
               role="radio"
               aria-checked={period === p}
               onClick={() => setPeriod(p)}
-              className={clsx("focus-ring h-8 rounded-full px-3 text-[12px]", period === p ? "bg-primary text-white" : "text-fg-muted hover:bg-white/[0.06] hover:text-fg")}
+              className={clsx("focus-ring h-8 rounded-full px-3 text-[12px]", period === p ? "bg-primary text-primary-fg" : "text-fg-muted hover:bg-white/[0.06] hover:text-fg")}
             >
               {PERIOD_LABELS[p]}
             </button>

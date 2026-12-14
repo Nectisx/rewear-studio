@@ -15,7 +15,7 @@ import { computeAlerts } from "@/lib/kpi";
 import { Button } from "../ui/button";
 import { Notice } from "../ui/primitives";
 import { DropZone, PhotoInputs, type PhotoInputsHandle } from "../photo-inputs";
-import { PageBody, PageHeader, vintedCounts } from "../shell/app-shell";
+import { PageBody, vintedCounts } from "../shell/app-shell";
 import { BatchCard } from "./batch-card";
 import { KpiCard } from "./kpi-card";
 import { useVinted } from "@/lib/client/vinted";
@@ -34,6 +34,11 @@ interface Todo {
   detail?: string;
   href: string;
   cta: string;
+}
+
+/** Salutation selon l'heure (lue au navigateur, une fois le stock chargé). */
+function greeting(h = new Date().getHours()) {
+  return h >= 18 || h < 5 ? "Bonsoir" : "Bonjour";
 }
 
 /** Accueil : où en est le stock, ce qu'il y a à faire maintenant, et les derniers articles. */
@@ -119,16 +124,36 @@ export function Dashboard() {
         </Notice>
       )}
 
-      <PageHeader
-        title={PAGES.dashboard.label}
-        actions={
-          <Link href="/ajouter" className="focus-ring inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dk" data-testid="add-articles">
-            <PlusCircle className="size-4" aria-hidden /> Ajouter des articles
-          </Link>
-        }
-      >
-        {PAGES.dashboard.subtitle}
-      </PageHeader>
+      <section aria-labelledby="hero-title" className="card silver-edge relative mb-6 overflow-hidden px-5 py-7 sm:px-8 sm:py-9" data-testid="hero">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_95%_at_82%_-25%,rgb(200_218_240/0.24),transparent_70%)]" aria-hidden />
+        <div className="weave pointer-events-none absolute inset-y-0 right-0 w-2/3 [mask-image:radial-gradient(ellipse_70%_90%_at_80%_0%,#000,transparent_75%)]" aria-hidden />
+        <div className="relative max-w-2xl">
+          <p className="text-[13px] text-fg-muted">{ready ? greeting() : "\u00a0"}</p>
+          <h1 id="hero-title" className="silver-text mt-1 pb-1 text-[1.9rem] font-semibold leading-[1.08] sm:text-[2.6rem]">
+            {!ready ? PAGES.dashboard.label : todos[0] ? todos[0].title : real.length ? "Tout est à jour" : "Ton atelier t'attend"}
+          </h1>
+          <p className="mt-2 max-w-xl text-[14px] text-fg-muted">
+            {!ready ? "\u00a0" : todos[0]?.detail ?? (real.length ? "Rien d'urgent. Ajoute des articles ou relance tes annonces en ligne." : "Prends tes vêtements en photo tels qu'ils sont : l'app fait le fond, la lumière et l'annonce.")}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {ready && todos[0] && (
+              <Link href={todos[0].href} className="focus-ring glow inline-flex h-10 items-center gap-2 rounded-md bg-[linear-gradient(180deg,#5ef2d4,#2fd6b3)] px-4 text-sm font-semibold text-primary-fg hover:brightness-110">
+                {todos[0].cta} <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            )}
+            <Link
+              href="/ajouter"
+              className={clsx(
+                "focus-ring inline-flex h-10 items-center gap-2 rounded-md px-4 text-sm",
+                ready && todos[0] ? "border border-white/10 bg-white/[0.05] text-fg hover:bg-white/[0.09]" : "glow bg-[linear-gradient(180deg,#5ef2d4,#2fd6b3)] font-semibold text-primary-fg hover:brightness-110",
+              )}
+              data-testid="add-articles"
+            >
+              <PlusCircle className="size-4" aria-hidden /> Ajouter des articles
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <PhotoInputs ref={inputs} onFiles={start} />
 

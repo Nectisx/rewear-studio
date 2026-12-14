@@ -130,7 +130,7 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh">
-      <a href="#contenu" className="focus-ring fixed left-2 top-2 z-[100] -translate-y-24 rounded-md bg-primary px-3 py-2 text-sm font-medium text-white transition-transform focus:translate-y-0">
+      <a href="#contenu" className="focus-ring fixed left-2 top-2 z-[100] -translate-y-24 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-fg transition-transform focus:translate-y-0">
         Aller au contenu
       </a>
       {drawer && <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setDrawer(false)} aria-hidden />}
@@ -195,7 +195,7 @@ function Sidebar({ active, rail, drawer, onNavigate, onClose }: { active: NavKey
   return (
     <aside
       className={clsx(
-        "fixed inset-y-0 left-0 z-50 flex w-[var(--sidebar-w)] flex-col border-r border-white/[0.06] bg-sidebar transition-[transform,width] duration-200",
+        "fixed inset-y-0 left-0 z-50 flex w-[var(--sidebar-w)] flex-col border-r border-white/[0.06] bg-sidebar/85 backdrop-blur-xl transition-[transform,width] duration-200",
         drawer ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         rail && "lg:w-[var(--sidebar-rail)]",
       )}
@@ -265,18 +265,18 @@ function NavLink({ it, on, current, rail, onNavigate }: { it: NavItem; on: boole
       aria-label={rail ? `${it.label}${it.count ? ` (${it.count})` : ""}` : undefined}
       className={clsx(
         "focus-ring group relative flex h-9 items-center gap-3 rounded-md px-3 text-[13.5px] transition-colors",
-        on ? "bg-primary/10 text-white" : "text-[#a9b8ca] hover:bg-white/[0.05] hover:text-white",
+        on ? "bg-gradient-to-r from-primary/[0.16] to-primary/[0.02] text-white shadow-[inset_0_0_0_1px_rgb(52_224_189/0.14)]" : "text-[#a9b8ca] hover:bg-white/[0.05] hover:text-white",
         rail && "lg:justify-center lg:px-0",
       )}
     >
-      {on && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-primary" aria-hidden />}
+      {on && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-primary shadow-[0_0_12px_rgb(52_224_189/0.8)]" aria-hidden />}
       <it.icon className={clsx("size-4 shrink-0", on ? "text-primary" : "text-fg-subtle group-hover:text-fg-muted")} aria-hidden />
       <span className={clsx("min-w-0 flex-1 truncate", rail && "lg:sr-only")}>{it.label}</span>
       {!!it.count && (
         <span
           className={clsx(
             "rounded-full px-1.5 text-[10.5px] font-medium tabular-nums",
-            it.tone === "warn" ? "bg-amber-300/15 text-amber-100" : "bg-primary text-white",
+            it.tone === "warn" ? "bg-amber-300/15 text-amber-100" : "bg-primary text-primary-fg",
             rail && "lg:absolute lg:right-1 lg:top-0.5 lg:px-1 lg:text-[9.5px]",
           )}
           aria-hidden={rail}
@@ -313,7 +313,7 @@ function TopBar({ crumbs: given, rail, onMenu, onToggleRail }: { crumbs: Crumb[]
   const override = useShellCrumbs((s) => s.crumbs);
   const crumbs = override ?? given;
   return (
-    <div role="banner" className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-white/[0.06] bg-ink-900/90 px-3 backdrop-blur-xl sm:px-4">
+    <div role="banner" className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-white/[0.06] bg-ink-950/55 px-3 backdrop-blur-xl sm:px-4">
       <button type="button" onClick={onMenu} className="focus-ring grid size-9 place-items-center rounded-md text-fg-muted hover:bg-white/[0.06] hover:text-fg lg:hidden" aria-label="Ouvrir le menu">
         <Menu className="size-5" />
       </button>
@@ -376,7 +376,7 @@ function NotificationsMenu() {
         >
           <Bell className="size-[18px]" />
           {unread > 0 && (
-            <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[9.5px] font-semibold leading-4 text-white tabular-nums" data-testid="unread-count">
+            <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[9.5px] font-semibold leading-4 text-primary-fg tabular-nums" data-testid="unread-count">
               {unread > 99 ? "99+" : unread}
             </span>
           )}
@@ -422,7 +422,7 @@ export function PageHeader({ title, actions, children, id }: { title: ReactNode;
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <h1 id={id} className="text-xl font-semibold tracking-tight text-white sm:text-[1.6rem]">
+        <h1 id={id} className="silver-text pb-0.5 text-[1.6rem] font-semibold leading-tight sm:text-[2.1rem]">
           {title}
         </h1>
         {children ? <div className="mt-1 text-[13.5px] text-fg-muted">{children}</div> : null}

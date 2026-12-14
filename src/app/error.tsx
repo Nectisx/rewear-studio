@@ -27,7 +27,7 @@ export default function PageError({ error, retry }: { error: unknown; retry: () 
         l&apos;accueil.
       </p>
       <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" onClick={() => retry()} className="focus-ring inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-white">
+        <button type="button" onClick={() => retry()} className="focus-ring inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-fg">
           Réessayer
         </button>
         <button type="button" onClick={() => window.location.reload()} className="focus-ring inline-flex h-10 items-center rounded-lg border border-white/10 px-4 text-sm text-fg-muted hover:text-fg">

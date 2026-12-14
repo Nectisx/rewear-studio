@@ -275,7 +275,7 @@ export function StockPage() {
             <Button variant="secondary" icon={<Download className="size-4" />} disabledReason={visible.length ? null : "Aucun article à exporter."} onClick={exportCsv} data-testid="stock-export" title="Tableau CSV : référence, prix d'achat, dates, prix de vente, marge. La sélection si vous en avez une, sinon la liste affichée.">
               Exporter (CSV)
             </Button>
-            <Link href="/ajouter" className="focus-ring inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dk">
+            <Link href="/ajouter" className="focus-ring inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-fg hover:bg-primary-dk">
               <PlusCircle className="size-4" aria-hidden /> Ajouter des articles
             </Link>
           </>
@@ -382,7 +382,7 @@ export function StockPage() {
         <div className="card grid place-items-center px-6 py-14 text-center">
           <p className="font-medium">Aucun article pour l&apos;instant</p>
           <p className="mt-1 max-w-sm text-sm text-fg-muted">Ajoutez vos premières photos : un article, ou tout un dossier d&apos;un coup.</p>
-          <Link href="/ajouter" className="focus-ring mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dk">
+          <Link href="/ajouter" className="focus-ring mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-fg hover:bg-primary-dk">
             <PlusCircle className="size-4" aria-hidden /> Ajouter des articles
           </Link>
         </div>

@@ -57,7 +57,7 @@ export function VintedSection({ article }: { article: Article }) {
               onClick={() => setRayon(article.id, r)}
               className={clsx(
                 "focus-ring h-9 rounded-full border px-3.5 text-[13px] transition-colors",
-                rayon === r ? "border-primary bg-primary text-white" : "border-white/10 text-fg-muted hover:bg-white/[0.06] hover:text-fg",
+                rayon === r ? "border-primary bg-primary text-primary-fg" : "border-white/10 text-fg-muted hover:bg-white/[0.06] hover:text-fg",
               )}
             >
               {r}

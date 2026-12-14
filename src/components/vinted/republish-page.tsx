@@ -75,7 +75,7 @@ function ProgressCard({ run, onClose, now }: { run: Run; onClose: () => void; no
               href={vintedRunUrl(current.step === "remplissage" || current.step === "a_ajouter" ? "https://www.vinted.fr/items/new" : current.oldUrl, run.id)}
               target="_blank"
               rel="noopener noreferrer"
-              className="focus-ring inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-primary-dk"
+              className="focus-ring inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-fg hover:bg-primary-dk"
               data-testid="run-open-vinted"
             >
               <ExternalLink className="size-4" aria-hidden /> {run.startedAt ? "Reprendre sur Vinted" : "Ouvrir Vinted"}

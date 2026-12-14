@@ -109,7 +109,7 @@ export function ArticleCard({
         <label
           className={clsx(
             "absolute right-2.5 top-2.5 grid size-9 cursor-pointer place-items-center rounded-full border bg-black/60 backdrop-blur transition",
-            selected ? "border-primary bg-primary text-white" : "border-white/15 text-transparent hover:text-white/70 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100",
+            selected ? "border-primary bg-primary text-primary-fg" : "border-white/15 text-transparent hover:text-primary-fg/70 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100",
           )}
           title="Sélectionner"
         >

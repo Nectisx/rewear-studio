@@ -281,7 +281,7 @@ function AccountBanner({ state }: { state: VintedState }) {
       <div className="h-16 bg-gradient-to-r from-primary/30 via-primary/10 to-transparent" aria-hidden />
       <div className="-mt-8 flex flex-wrap items-end justify-between gap-4 px-4 pb-4">
         <div className="flex min-w-0 items-end gap-3">
-          <span className="grid size-16 shrink-0 place-items-center rounded-full border-4 border-ink-850 bg-primary text-2xl font-semibold text-white" aria-hidden>
+          <span className="grid size-16 shrink-0 place-items-center rounded-full border-4 border-ink-850 bg-primary text-2xl font-semibold text-primary-fg" aria-hidden>
             {accountName.slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0 pb-1">
@@ -466,7 +466,7 @@ function AccountTab({ state }: { state: VintedState }) {
               className={clsx("focus-ring card flex flex-col gap-2 p-4 text-left transition-colors", choice === o.id ? "!border-primary/70 bg-primary/[0.06]" : "hover:border-white/15")}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className={clsx("grid size-9 place-items-center rounded-lg", choice === o.id ? "bg-primary text-white" : "bg-white/[0.06] text-fg-muted")}>
+                <span className={clsx("grid size-9 place-items-center rounded-lg", choice === o.id ? "bg-primary text-primary-fg" : "bg-white/[0.06] text-fg-muted")}>
                   <o.icon className="size-4" aria-hidden />
                 </span>
                 {a.linked && s.connector === o.id ? (
@@ -503,7 +503,7 @@ function AccountTab({ state }: { state: VintedState }) {
                         ["production", "Production (vraies annonces)"],
                       ] as const
                     ).map(([v, l]) => (
-                      <button key={v} type="button" role="radio" aria-checked={env === v} onClick={() => setEnv(v)} className={clsx("focus-ring h-9 rounded-md border px-3 text-[13px]", env === v ? "border-primary bg-primary text-white" : "border-white/10 text-fg-muted hover:text-fg")}>
+                      <button key={v} type="button" role="radio" aria-checked={env === v} onClick={() => setEnv(v)} className={clsx("focus-ring h-9 rounded-md border px-3 text-[13px]", env === v ? "border-primary bg-primary text-primary-fg" : "border-white/10 text-fg-muted hover:text-fg")}>
                         {l}
                       </button>
                     ))}
@@ -963,7 +963,7 @@ function TodoTab({ state, articles, unread }: { state: VintedState; articles: Re
       <aside className="card h-fit p-4" aria-labelledby="notif-title">
         <div className="flex items-center justify-between gap-2">
           <h2 id="notif-title" className="flex items-center gap-2 text-sm font-semibold">
-            <Bell className="size-4" aria-hidden /> Notifications {unread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10.5px] text-white">{unread}</span>}
+            <Bell className="size-4" aria-hidden /> Notifications {unread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10.5px] text-primary-fg">{unread}</span>}
           </h2>
           {unread > 0 && (
             <button type="button" className="focus-ring rounded text-[12px] text-fg-muted hover:text-fg" onClick={() => void run("notifications_read")}>
@@ -1129,7 +1129,7 @@ function ListingsTab({ state, articles }: { state: VintedState; articles: Record
             )}
           >
             {v.label}
-            <span className={clsx("rounded-full px-1.5 text-[11px] tabular-nums", view === v.id ? "bg-primary text-white" : "bg-white/[0.07] text-fg-muted")}>{groups[v.id].length}</span>
+            <span className={clsx("rounded-full px-1.5 text-[11px] tabular-nums", view === v.id ? "bg-primary text-primary-fg" : "bg-white/[0.07] text-fg-muted")}>{groups[v.id].length}</span>
           </button>
         ))}
       </div>
@@ -1191,7 +1191,7 @@ function ListingRow({ article: a, state, planned, task }: { article: Article; st
   const inRun = state.run?.status === "en_cours" ? state.run.items.find((i) => i.articleId === a.id && i.step !== "fait" && i.step !== "erreur" && i.step !== "annule") : undefined;
 
   const primary = inRun ? (
-    <Link href="/vinted/republier" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-white hover:bg-primary-dk">
+    <Link href="/vinted/republier" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-fg hover:bg-primary-dk">
       <RotateCcw className="size-3.5" aria-hidden /> Suivre le lot
     </Link>
   ) : l ? (
@@ -1199,7 +1199,7 @@ function ListingRow({ article: a, state, planned, task }: { article: Article; st
       // mode assisté : republication à l'identique par l'extension, depuis la page Republier (article déjà coché)
       <Link
         href={`/vinted/republier?sel=${encodeURIComponent(a.id)}`}
-        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-white hover:bg-primary-dk"
+        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-fg hover:bg-primary-dk"
       >
         <RotateCcw className="size-3.5" aria-hidden /> Republier
       </Link>
@@ -1214,7 +1214,7 @@ function ListingRow({ article: a, state, planned, task }: { article: Article; st
       Ouvrir sur Vinted
     </Button>
   ) : task ? (
-    <Link href="/vinted" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-white hover:bg-primary-dk">
+    <Link href="/vinted" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-fg hover:bg-primary-dk">
       <ListChecks className="size-3.5" aria-hidden /> Voir la tâche
     </Link>
   ) : planned ? (
@@ -1502,7 +1502,7 @@ function ConversationCard({ conv, state, articles }: { conv: Conversation; state
         {conv.messages
           .filter((m) => m.status !== "a_valider")
           .map((m) => (
-            <li key={m.id} className={clsx("max-w-[85%] rounded-2xl px-3 py-2 text-[13px]", m.sender === "acheteur" ? "justify-self-start bg-white/[0.05]" : "justify-self-end bg-primary text-white")}>
+            <li key={m.id} className={clsx("max-w-[85%] rounded-2xl px-3 py-2 text-[13px]", m.sender === "acheteur" ? "justify-self-start bg-white/[0.05]" : "justify-self-end bg-primary text-primary-fg")}>
               {m.text}
               {/* relevé sur Vinted : la page ne donne pas l'heure de chaque message, on n'en invente pas */}
               {(!conv.vinted || m.origin === "auto" || m.status === "transmis") && (
@@ -1740,7 +1740,7 @@ function SalesList({ state, articles }: { state: VintedState; articles: Record<s
               target="_blank"
               rel="noreferrer"
               data-testid="labels-all"
-              className="focus-ring inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-white hover:bg-primary-dk"
+              className="focus-ring inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-primary-fg hover:bg-primary-dk"
             >
               <Download className="size-3.5" aria-hidden />
               Tous les bordereaux ({withLabel.length})
@@ -1900,7 +1900,7 @@ function SettingsTab({ settings, claude }: { settings: VintedSettings; claude: b
                 onClick={() =>
                   set((d) => ({ ...d, republish: { ...d.republish, hours: d.republish.hours.includes(h) ? d.republish.hours.filter((x) => x !== h) : [...d.republish.hours, h].sort((x, y) => x - y) } }))
                 }
-                className={clsx("focus-ring h-8 w-10 rounded-lg text-[12px] tabular-nums", s.republish.hours.includes(h) ? "bg-primary text-white" : "bg-white/[0.04] text-fg-muted hover:text-fg")}
+                className={clsx("focus-ring h-8 w-10 rounded-lg text-[12px] tabular-nums", s.republish.hours.includes(h) ? "bg-primary text-primary-fg" : "bg-white/[0.04] text-fg-muted hover:text-fg")}
               >
                 {h}h
               </button>
@@ -1928,7 +1928,7 @@ function SettingsTab({ settings, claude }: { settings: VintedSettings; claude: b
               onClick={() => set((d) => ({ ...d, messaging: { ...d.messaging, mode: v } }))}
               className={clsx(
                 "focus-ring h-9 rounded-full border px-3.5 text-[13px] disabled:cursor-not-allowed disabled:opacity-45",
-                (s.connector === "assiste" ? "validation" : s.messaging.mode) === v ? "border-primary bg-primary text-white" : "border-white/10 text-fg-muted",
+                (s.connector === "assiste" ? "validation" : s.messaging.mode) === v ? "border-primary bg-primary text-primary-fg" : "border-white/10 text-fg-muted",
               )}
             >
               {label}
@@ -1978,7 +1978,7 @@ function SettingsTab({ settings, claude }: { settings: VintedSettings; claude: b
               ["auto", "Décision automatique"],
             ] as const
           ).map(([v, label]) => (
-            <button key={v} type="button" role="radio" aria-checked={s.negotiation.mode === v} onClick={() => set((d) => ({ ...d, negotiation: { ...d.negotiation, mode: v } }))} className={clsx("focus-ring h-9 rounded-full border px-3.5 text-[13px]", s.negotiation.mode === v ? "border-primary bg-primary text-white" : "border-white/10 text-fg-muted")}>
+            <button key={v} type="button" role="radio" aria-checked={s.negotiation.mode === v} onClick={() => set((d) => ({ ...d, negotiation: { ...d.negotiation, mode: v } }))} className={clsx("focus-ring h-9 rounded-full border px-3.5 text-[13px]", s.negotiation.mode === v ? "border-primary bg-primary text-primary-fg" : "border-white/10 text-fg-muted")}>
               {label}
             </button>
           ))}

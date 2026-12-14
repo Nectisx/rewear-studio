@@ -632,7 +632,7 @@ function Comparator({ before, after }: { before: string | null; after: string | 
       {after && <img src={after} alt="Après : photo retouchée" className="absolute inset-0 h-full w-full object-contain" style={{ clipPath: `inset(0 0 0 ${pos}%)` }} draggable={false} />}
       <div className="pointer-events-none absolute inset-y-0" style={{ left: `${pos}%` }} aria-hidden>
         <div className="absolute inset-y-0 -left-px w-0.5 bg-white shadow-[0_0_12px_rgba(0,0,0,0.6)]" />
-        <div className="absolute left-1/2 top-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary text-white shadow-xl">
+        <div className="absolute left-1/2 top-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary text-primary-fg shadow-xl">
           <span className="text-[11px] font-semibold">⟷</span>
         </div>
       </div>
