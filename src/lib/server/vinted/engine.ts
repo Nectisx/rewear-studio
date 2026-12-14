@@ -1,4 +1,5 @@
 import "server-only";
+import { reconcileListings } from "./sync";
 import type { Article } from "@/lib/types";
 import type { Conversation, Message, Offer, Order, Task, VintedSettings, VintedState } from "@/lib/vinted/types";
 import { classifyMessage, decideOffer, floorOf, likerMessage, likerPriceOf, nextSlot, replyFromSheet, republishReason, rotatePhotos, tweakTitle } from "@/lib/vinted/rules";
@@ -55,6 +56,7 @@ async function runTick() {
   // aucun compte relié : le moteur ne fait rien (ni publication, ni acheteurs simulés)
   if (!s.account.linked) return;
   const c = connectorFor(s.connector);
+  if (s.connector === "assiste") reconcileListings(now);
   endStaleListings(c, now);
   runDuePlanning(c, s, now);
   if (s.autoPublish) schedulePublications(s, now);

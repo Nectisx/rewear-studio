@@ -14,7 +14,7 @@ import { DataPanel, UsagePanel } from "./data-privacy";
 export function Logo({ compact }: { compact?: boolean }) {
   return (
     <Link href="/" className="focus-ring group inline-flex items-center gap-2.5 rounded-md" aria-label="REWEAR STUDIO, retour au tableau de bord">
-      <span className="glow grid size-7 shrink-0 place-items-center rounded-lg bg-[linear-gradient(160deg,#6df5d9,#22c7a5)] font-display text-[14px] font-extrabold text-primary-fg" aria-hidden>
+      <span className="glow grid size-7 shrink-0 place-items-center rounded-lg bg-action font-display text-[14px] font-extrabold text-primary-fg" aria-hidden>
         R
       </span>
       {!compact && (
@@ -81,7 +81,7 @@ export function ModeBadge() {
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {parts.length > 0 && (
-                <Link href="/reglages" className="focus-ring inline-flex h-8 items-center rounded-md bg-primary px-3 text-[12.5px] font-medium text-primary-fg hover:bg-primary-dk">
+                <Link href="/reglages" className="focus-ring inline-flex h-8 items-center rounded-md glow bg-action px-3 text-[12.5px] font-semibold text-primary-fg hover:brightness-110">
                   Activer l&apos;IA
                 </Link>
               )}
@@ -155,7 +155,7 @@ function ServicesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
           <Button variant="secondary" onClick={() => void loadCapabilities().then(() => toast.success("Statut actualisé."))}>
             Actualiser le statut
           </Button>
-          <Link href="/reglages" onClick={() => onOpenChange(false)} className="focus-ring inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-fg hover:bg-primary-dk">
+          <Link href="/reglages" onClick={() => onOpenChange(false)} className="focus-ring inline-flex h-10 items-center gap-2 rounded-md glow bg-action px-4 text-sm font-semibold text-primary-fg hover:brightness-110">
             <KeyRound className="size-4" aria-hidden /> Ajouter mes clés
           </Link>
         </>

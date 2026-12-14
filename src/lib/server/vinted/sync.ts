@@ -113,6 +113,29 @@ function adoptUsername(raw: unknown) {
   saveSettings({ ...s, account: { ...s.account, name } });
 }
 
+/**
+ * Réparation : une annonce relevée sur le dressing est reliée à un article du stock, mais sa fiche d'annonce
+ * pointe encore vers un article supprimé (et souvent « retirée »). Elle revient à l'article actuel, avec
+ * l'étape de son stock : sans ça, elle disparaît de Republier.
+ */
+export function reconcileListings(now = clock()): number {
+  let fixed = 0;
+  for (const rec of imports.all()) {
+    if (!rec.articleId) continue;
+    const a = getArticle(rec.articleId);
+    if (!a || a.demo) continue;
+    const l = listings.get(`vl_${rec.itemId}`);
+    if (!l || l.articleId === a.id || getArticle(l.articleId)) continue;
+    const stage = a.stock?.stage;
+    const sold = rec.status === "vendue" || stage === "vendu" || stage === "expedie";
+    const online = !sold && stage === "en_ligne" && !listings.ofArticle(a.id).some((x) => x.status === "en_ligne");
+    listings.put({ ...l, articleId: a.id, status: sold ? "vendue" : online ? "en_ligne" : l.status, endedAt: online ? null : l.endedAt, url: l.url ?? rec.url });
+    journal(now, "systeme", "Annonce Vinted rattachée", a.id, `« ${rec.title} » était liée à un article supprimé du stock.`);
+    fixed++;
+  }
+  return fixed;
+}
+
 export function syncCloset(items: unknown[], username?: unknown): SyncResult {
   const now = clock();
   adoptUsername(username);
@@ -215,7 +238,11 @@ export function linkImport(itemId: string, articleId: string, level: "miniature"
     listings.put(l);
   } else {
     const l = listings.get(lid)!;
-    listings.put({ ...l, photoOrder: [...a.photoIds] });
+    // annonce restée attachée à un article supprimé du stock : elle revient au nouvel article
+    if (l.articleId !== articleId && !getArticle(l.articleId)) {
+      listings.put({ ...l, articleId, status: rec.status === "vendue" ? "vendue" : "en_ligne", endedAt: rec.status === "vendue" ? (l.endedAt ?? now) : null, url: rec.url, photoOrder: [...a.photoIds] });
+      journal(now, "systeme", "Annonce Vinted rattachée", articleId, `« ${rec.title} » était liée à un article supprimé du stock.`);
+    } else listings.put({ ...l, photoOrder: [...a.photoIds] });
   }
   for (const conv of conversations.all()) {
     if (conv.vinted?.itemId === itemId && !conv.articleIds.includes(articleId)) {

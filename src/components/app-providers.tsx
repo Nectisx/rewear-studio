@@ -1,5 +1,6 @@
 "use client";
 
+import { RetireDeleteWatcher } from "./vinted/retire-delete";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
 import { Tooltip } from "radix-ui";
@@ -27,6 +28,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <VintedSync />
       <ExtPhotosSync />
       <VintedImportSync />
+      <RetireDeleteWatcher />
       {children}
       <Toaster
         theme="dark"

@@ -79,7 +79,7 @@ export function BatchCard() {
               </Button>
             )}
             {finished && review > 0 && (
-              <Link href="/revue" className="focus-ring inline-flex h-9 items-center rounded-md bg-primary px-3.5 text-[13px] font-medium text-primary-fg hover:bg-primary-dk">
+              <Link href="/revue" className="focus-ring inline-flex h-9 items-center rounded-md glow bg-action px-3.5 text-[13px] font-semibold text-primary-fg hover:brightness-110">
                 Revue rapide ({review})
               </Link>
             )}

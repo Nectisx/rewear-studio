@@ -193,7 +193,7 @@ function Sidebar({ active, rail, drawer, onNavigate, onClose }: { active: NavKey
   return (
     <aside
       className={clsx(
-        "fixed inset-y-0 left-0 z-50 flex w-[var(--sidebar-w)] flex-col border-r border-white/[0.06] bg-sidebar/85 backdrop-blur-xl transition-[transform,width] duration-200",
+        "fixed inset-y-0 left-0 z-50 flex w-[var(--sidebar-w)] flex-col border-r border-[rgb(160_175_255/0.09)] bg-sidebar/80 backdrop-blur-xl after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-[linear-gradient(180deg,transparent,rgb(69_230_255/0.35)_30%,rgb(160_139_255/0.35)_70%,transparent)] transition-[transform,width] duration-200",
         drawer ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         rail && "lg:w-[var(--sidebar-rail)]",
       )}
@@ -263,11 +263,11 @@ function NavLink({ it, on, current, rail, onNavigate }: { it: NavItem; on: boole
       aria-label={rail ? `${it.label}${it.count ? ` (${it.count})` : ""}` : undefined}
       className={clsx(
         "focus-ring group relative flex h-9 items-center gap-3 rounded-md px-3 text-[13.5px] transition-colors",
-        on ? "bg-gradient-to-r from-primary/[0.16] to-primary/[0.02] text-white shadow-[inset_0_0_0_1px_rgb(52_224_189/0.14)]" : "text-[#a9b8ca] hover:bg-white/[0.05] hover:text-white",
+        on ? "bg-gradient-to-r from-primary/[0.15] via-accent/[0.07] to-transparent text-white shadow-[inset_0_0_0_1px_rgb(69_230_255/0.16)]" : "text-[#aab2d0] hover:bg-white/[0.05] hover:text-white",
         rail && "lg:justify-center lg:px-0",
       )}
     >
-      {on && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-primary shadow-[0_0_12px_rgb(52_224_189/0.8)]" aria-hidden />}
+      {on && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-[linear-gradient(180deg,var(--color-primary),var(--color-accent))] shadow-[0_0_14px_rgb(69_230_255/0.85)]" aria-hidden />}
       <it.icon className={clsx("size-4 shrink-0", on ? "text-primary" : "text-fg-subtle group-hover:text-fg-muted")} aria-hidden />
       <span className={clsx("min-w-0 flex-1 truncate", rail && "lg:sr-only")}>{it.label}</span>
       {!!it.count && (

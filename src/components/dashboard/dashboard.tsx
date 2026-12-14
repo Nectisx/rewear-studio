@@ -143,10 +143,11 @@ export function Dashboard() {
         </Notice>
       )}
 
-      <section aria-labelledby="hero-title" className="card silver-edge relative mb-6 overflow-hidden px-5 py-7 sm:px-8 sm:py-9" data-testid="hero">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_95%_at_82%_-25%,rgb(200_218_240/0.24),transparent_70%)]" aria-hidden />
+      <section aria-labelledby="hero-title" className="card silver-edge holo-edge relative mb-6 overflow-hidden px-5 py-7 sm:px-8 sm:py-9" data-testid="hero">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_50%_95%_at_84%_-20%,rgb(69_230_255/0.2),transparent_70%),radial-gradient(ellipse_40%_80%_at_100%_110%,rgb(160_139_255/0.18),transparent_70%)]" aria-hidden />
         <div className="weave pointer-events-none absolute inset-y-0 right-0 w-2/3 [mask-image:radial-gradient(ellipse_70%_90%_at_80%_0%,#000,transparent_75%)]" aria-hidden />
-        <div className="relative max-w-2xl">
+        <StudioPlatform />
+        <div className="relative max-w-2xl lg:max-w-[calc(100%-320px)]">
           <p className="text-[13px] text-fg-muted">{ready ? greeting() : "\u00a0"}</p>
           <h1 id="hero-title" className="silver-text mt-1 pb-1 text-[1.9rem] font-semibold leading-[1.08] sm:text-[2.6rem]">
             {!ready ? PAGES.dashboard.label : todos[0] ? todos[0].title : real.length ? "Tout est à jour" : "Ton atelier t'attend"}
@@ -156,7 +157,7 @@ export function Dashboard() {
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             {ready && todos[0] && (
-              <Link href={todos[0].href} className="focus-ring glow inline-flex h-10 items-center gap-2 rounded-md bg-[linear-gradient(180deg,#5ef2d4,#2fd6b3)] px-4 text-sm font-semibold text-primary-fg hover:brightness-110">
+              <Link href={todos[0].href} className="focus-ring glow inline-flex h-10 items-center gap-2 rounded-md bg-action px-4 text-sm font-semibold text-primary-fg hover:brightness-110">
                 {todos[0].cta} <ArrowRight className="size-4" aria-hidden />
               </Link>
             )}
@@ -164,7 +165,7 @@ export function Dashboard() {
               href="/ajouter"
               className={clsx(
                 "focus-ring inline-flex h-10 items-center gap-2 rounded-md px-4 text-sm",
-                ready && todos[0] ? "border border-white/10 bg-white/[0.05] text-fg hover:bg-white/[0.09]" : "glow bg-[linear-gradient(180deg,#5ef2d4,#2fd6b3)] font-semibold text-primary-fg hover:brightness-110",
+                ready && todos[0] ? "border border-white/10 bg-white/[0.05] text-fg hover:bg-white/[0.09]" : "glow bg-action font-semibold text-primary-fg hover:brightness-110",
               )}
               data-testid="add-articles"
             >
@@ -328,6 +329,36 @@ function DemoLink() {
     >
       <FlaskConical className="size-3.5" aria-hidden /> Ouvrir l&apos;exemple
     </button>
+  );
+}
+
+/** Plateau de prise de vue en perspective, éclairé par un faisceau : le décor du bandeau d'accueil. */
+function StudioPlatform() {
+  return (
+    <svg viewBox="0 0 320 220" className="pointer-events-none absolute -right-4 top-1/2 hidden h-[115%] -translate-y-1/2 lg:block" aria-hidden>
+      <defs>
+        <linearGradient id="sp-ring" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#45e6ff" stopOpacity="0.9" />
+          <stop offset="0.5" stopColor="#ffffff" stopOpacity="0.25" />
+          <stop offset="1" stopColor="#a08bff" stopOpacity="0.9" />
+        </linearGradient>
+        <linearGradient id="sp-beam" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#45e6ff" stopOpacity="0" />
+          <stop offset="0.55" stopColor="#7af3ff" stopOpacity="0.16" />
+          <stop offset="1" stopColor="#a08bff" stopOpacity="0.32" />
+        </linearGradient>
+        <radialGradient id="sp-floor" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#45e6ff" stopOpacity="0.28" />
+          <stop offset="1" stopColor="#45e6ff" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <path d="M130 0 L190 0 L262 168 L58 168 Z" fill="url(#sp-beam)" />
+      <ellipse cx="160" cy="170" rx="120" ry="30" fill="url(#sp-floor)" />
+      <ellipse cx="160" cy="170" rx="118" ry="29" fill="none" stroke="url(#sp-ring)" strokeWidth="1.2" />
+      <ellipse cx="160" cy="170" rx="88" ry="21" fill="none" stroke="url(#sp-ring)" strokeOpacity="0.6" strokeWidth="1" />
+      <ellipse cx="160" cy="170" rx="56" ry="13" fill="none" stroke="url(#sp-ring)" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 5" />
+      <path d="M153 44 a7 7 0 1 1 7 7 v7 L96 92 H224 L160 58" fill="none" stroke="#e6f8ff" strokeOpacity="0.6" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
   );
 }
 

@@ -25,6 +25,7 @@ import type { Article } from "@/lib/types";
 import { Button } from "../ui/button";
 import { LifecycleBadge } from "../ui/badges";
 import { ConfirmDialog } from "../ui/primitives";
+import { DeleteOnVintedDialog, useOnVinted } from "../vinted/retire-delete";
 import { FinalThumb } from "../final-thumb";
 import { PageBody, PageHeader } from "../shell/app-shell";
 import { buildReview } from "@/lib/client/review";
@@ -148,6 +149,8 @@ export function StockPage() {
   }, [visible, statut]);
 
   const selected = visible.filter((a) => sel.has(a.id));
+  const toRemove = useMemo(() => (deleteMany ? selected : toDelete ? [toDelete] : []), [deleteMany, selected, toDelete]);
+  const deletingOnVinted = useOnVinted(toRemove);
   const toggle = (id: string, v: boolean) =>
     setSel((s) => {
       const n = new Set(s);
@@ -289,7 +292,7 @@ export function StockPage() {
             <Button variant="secondary" icon={<Download className="size-4" />} disabledReason={visible.length ? null : "Aucun article à exporter."} onClick={exportCsv} data-testid="stock-export" title="Tableau CSV : référence, prix d'achat, dates, prix de vente, marge. La sélection si vous en avez une, sinon la liste affichée.">
               Exporter (CSV)
             </Button>
-            <Link href="/ajouter" className="focus-ring inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-fg hover:bg-primary-dk">
+            <Link href="/ajouter" className="focus-ring inline-flex h-10 items-center gap-2 rounded-md glow bg-action px-4 text-sm font-semibold text-primary-fg hover:brightness-110">
               <PlusCircle className="size-4" aria-hidden /> Ajouter des articles
             </Link>
           </>
@@ -397,7 +400,7 @@ export function StockPage() {
         <div className="card grid place-items-center px-6 py-14 text-center">
           <p className="font-medium">Aucun article pour l&apos;instant</p>
           <p className="mt-1 max-w-sm text-sm text-fg-muted">Ajoutez vos premières photos : un article, ou tout un dossier d&apos;un coup.</p>
-          <Link href="/ajouter" className="focus-ring mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-fg hover:bg-primary-dk">
+          <Link href="/ajouter" className="focus-ring mt-5 inline-flex h-10 items-center gap-2 rounded-md glow bg-action px-4 text-sm font-semibold text-primary-fg hover:brightness-110">
             <PlusCircle className="size-4" aria-hidden /> Ajouter des articles
           </Link>
         </div>
@@ -456,8 +459,22 @@ export function StockPage() {
         </>
       )}
 
+      <DeleteOnVintedDialog
+        open={deletingOnVinted.length > 0}
+        onOpenChange={(v) => {
+          if (v) return;
+          setDeleteMany(false);
+          setToDelete(null);
+        }}
+        articles={toRemove}
+        onlineOnVinted={deletingOnVinted}
+        onDeleteStockOnly={(ids) => {
+          setSel(new Set());
+          deleteWithUndo(ids, `${ids.length} article${ids.length > 1 ? "s" : ""} supprimé${ids.length > 1 ? "s" : ""} du stock.`);
+        }}
+      />
       <ConfirmDialog
-        open={deleteMany}
+        open={deleteMany && !deletingOnVinted.length}
         onOpenChange={setDeleteMany}
         title={`Supprimer ${selected.length} article${selected.length > 1 ? "s" : ""} ?`}
         description={`${selected.length > 12 ? `${selected.slice(0, 12).map((a) => stockOf(a).ref).join(", ")} et ${selected.length - 12} autres` : selected.map((a) => stockOf(a).ref).join(", ")} : photos (originaux et retouches) et textes seront effacés${storage?.mode === "pc" ? " du PC" : " de cet appareil"}. Vous aurez 10 secondes pour annuler.`}
@@ -474,7 +491,7 @@ export function StockPage() {
         }}
       />
       <ConfirmDialog
-        open={!!toDelete}
+        open={!!toDelete && !deletingOnVinted.length}
         onOpenChange={(v) => !v && setToDelete(null)}
         title="Supprimer cet article ?"
         description={toDelete ? `« ${articleTitle(toDelete)} » et ses ${toDelete.photoIds.length} photo(s) seront effacés${storage?.mode === "pc" ? " du PC" : " de cet appareil"}. Vous aurez 10 secondes pour annuler.` : ""}

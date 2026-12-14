@@ -18,6 +18,8 @@ export interface ComptaPrefs {
   /** Jours ouvrés obtenus, par commande. */
   extensionDaysByOrder: Record<string, number>;
   depenses: Depense[];
+  /** Articles à supprimer du stock dès que l'extension a retiré leur annonce sur Vinted. */
+  deleteAfterRetire: string[];
   /** Objectif de chiffre d'affaires par mois (null : aucun). */
   objectifMensuel: number | null;
 }
@@ -35,6 +37,7 @@ const DEFAULTS: ComptaPrefs = {
   extensions: {},
   extensionDaysByOrder: {},
   depenses: [],
+  deleteAfterRetire: [],
   objectifMensuel: null,
 };
 
@@ -70,6 +73,7 @@ function parse(raw: unknown): ComptaPrefs {
             .slice(-2000)
             .map((d) => ({ id: d.id.slice(0, 40), date: d.date, libelle: str(d.libelle, 120), categorie: str(d.categorie, 40) || "Autre", montant: Math.round(d.montant * 100) / 100 }))
         : [],
+      deleteAfterRetire: Array.isArray(p.deleteAfterRetire) ? p.deleteAfterRetire.filter((x): x is string => typeof x === "string").slice(0, 200) : [],
       objectifMensuel: typeof p.objectifMensuel === "number" && p.objectifMensuel > 0 && p.objectifMensuel < 1e7 ? p.objectifMensuel : null,
       extensionDaysByOrder:
         p.extensionDaysByOrder && typeof p.extensionDaysByOrder === "object"

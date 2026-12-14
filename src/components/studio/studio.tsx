@@ -281,7 +281,7 @@ function StudioView({ id }: { id: string }) {
             ? {
                 kind: "publish",
                 node: (
-                  <Link href="/vinted/poster" className="focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-fg hover:bg-primary-dk">
+                  <Link href="/vinted/poster" className="focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-md glow bg-action px-4 text-sm font-semibold text-primary-fg hover:brightness-110">
                     <Send className="size-4" aria-hidden /> Publier
                   </Link>
                 ),

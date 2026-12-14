@@ -40,6 +40,8 @@ export function vdb() {
       CREATE TABLE IF NOT EXISTS v_imports (item_id TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS v_runs (id TEXT PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL);
     `);
+    // index d'article resté à l'ancienne valeur quand une annonce a changé d'article (versions précédentes)
+    db.exec("UPDATE v_listings SET article_id = json_extract(json, '$.articleId') WHERE article_id <> json_extract(json, '$.articleId')");
     (globalThis as { __rewearVdb?: unknown }).__rewearVdb = db;
   }
   return db;
@@ -110,7 +112,7 @@ export const listings = {
   ofArticle: (articleId: string) => rows<Listing>("SELECT json FROM v_listings WHERE article_id = ?", articleId),
   put: (l: Listing) =>
     vdb()
-      .prepare("INSERT INTO v_listings (id, article_id, json) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json")
+      .prepare("INSERT INTO v_listings (id, article_id, json) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, article_id = excluded.article_id")
       .run(l.id, l.articleId, JSON.stringify(l)),
   simHour: (id: string) => Number((vdb().prepare("SELECT sim_hour FROM v_listings WHERE id = ?").get(id) as { sim_hour: number } | undefined)?.sim_hour ?? 0),
   setSimHour: (id: string, h: number) => vdb().prepare("UPDATE v_listings SET sim_hour = ? WHERE id = ?").run(h, id),

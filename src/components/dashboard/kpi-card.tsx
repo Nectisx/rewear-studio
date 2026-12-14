@@ -96,7 +96,7 @@ export function KpiCard() {
             </span>
           </div>
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={objectifMensuel} aria-valuenow={chart.month} aria-label={`Objectif de ${chart.monthName}`}>
-            <div className="h-full rounded-full bg-primary shadow-[0_0_10px_rgb(52_224_189/0.6)]" style={{ width: `${Math.min(100, (chart.month / objectifMensuel) * 100)}%` }} />
+            <div className="h-full rounded-full bg-action shadow-[0_0_10px_rgb(69_230_255/0.6)]" style={{ width: `${Math.min(100, (chart.month / objectifMensuel) * 100)}%` }} />
           </div>
         </div>
       )}

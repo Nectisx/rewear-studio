@@ -1193,7 +1193,7 @@ function ListingRow({ article: a, state, planned, task }: { article: Article; st
   const inRun = state.run?.status === "en_cours" ? state.run.items.find((i) => i.articleId === a.id && i.step !== "fait" && i.step !== "erreur" && i.step !== "annule") : undefined;
 
   const primary = inRun ? (
-    <Link href="/vinted/republier" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-fg hover:bg-primary-dk">
+    <Link href="/vinted/republier" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md glow bg-action px-3 text-[13px] font-semibold text-primary-fg hover:brightness-110">
       <RotateCcw className="size-3.5" aria-hidden /> Suivre le lot
     </Link>
   ) : l ? (
@@ -1201,7 +1201,7 @@ function ListingRow({ article: a, state, planned, task }: { article: Article; st
       // mode assisté : republication à l'identique par l'extension, depuis la page Republier (article déjà coché)
       <Link
         href={`/vinted/republier?sel=${encodeURIComponent(a.id)}`}
-        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-fg hover:bg-primary-dk"
+        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md glow bg-action px-3 text-[13px] font-semibold text-primary-fg hover:brightness-110"
       >
         <RotateCcw className="size-3.5" aria-hidden /> Republier
       </Link>
@@ -1216,7 +1216,7 @@ function ListingRow({ article: a, state, planned, task }: { article: Article; st
       Ouvrir sur Vinted
     </Button>
   ) : task ? (
-    <Link href="/vinted" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-fg hover:bg-primary-dk">
+    <Link href="/vinted" className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-md glow bg-action px-3 text-[13px] font-semibold text-primary-fg hover:brightness-110">
       <ListChecks className="size-3.5" aria-hidden /> Voir la tâche
     </Link>
   ) : planned ? (
@@ -1756,7 +1756,7 @@ function SalesList({ state, articles }: { state: VintedState; articles: Record<s
               target="_blank"
               rel="noreferrer"
               data-testid="labels-all"
-              className="focus-ring inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-primary-fg hover:bg-primary-dk"
+              className="focus-ring inline-flex h-9 items-center gap-2 rounded-md glow bg-action px-3.5 text-[13px] font-semibold text-primary-fg hover:brightness-110"
             >
               <Download className="size-3.5" aria-hidden />
               Tous les bordereaux ({withLabel.length})
