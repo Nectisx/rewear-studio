@@ -1,8 +1,8 @@
 import { connection } from "next/server";
 import { extGuard } from "@/lib/server/ext";
-import { getArticle } from "@/lib/server/vinted/db";
+import { getArticle, imports } from "@/lib/server/vinted/db";
 import { proDescription } from "@/lib/vinted/pro";
-import { hintsOf, preparedPhotos } from "@/lib/server/vinted/ext-article";
+import { preparedPhotos, republishHints } from "@/lib/server/vinted/ext-article";
 import { advanceRun, currentRun, RunError } from "@/lib/server/vinted/runs";
 
 const bad = (message: string, status = 400) => Response.json({ error: { code: "bad_request", message, retryable: false } }, { status });
@@ -20,10 +20,12 @@ export async function GET(req: Request) {
     if (!a) return i;
     const { keys, stale, kept } = preparedPhotos(a);
     // seulement la miniature du dressing : l'extension relève d'abord les photos en grand sur l'annonce
+    const oldId = /\/items\/(\d+)/.exec(i.oldUrl ?? "")?.[1] ?? null;
+    const hints = republishHints(a, oldId ? imports.get(oldId) : null);
     const small = kept.length > 0 && kept.every((p) => Math.max(p.width, p.height) <= 500);
     return {
       ...i,
-      article: { id: a.id, ref: i.ref, title: i.title, description: proDescription(a), price: a.pricing?.askingPrice ?? 0, hints: hintsOf(a), photos: small ? [] : keys, photosStale: stale, photosSmall: small, issues: [] },
+      article: { id: a.id, ref: i.ref, title: i.title, description: proDescription(a), price: a.pricing?.askingPrice ?? 0, hints, photos: small ? [] : keys, photosStale: stale, photosSmall: small, issues: [] },
     };
   });
   return Response.json({ run: { ...run, items } }, { headers: { "Cache-Control": "no-store" } });

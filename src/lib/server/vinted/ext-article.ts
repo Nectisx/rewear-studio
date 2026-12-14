@@ -3,6 +3,7 @@ import { mappingOf, photosSignature } from "@/lib/vinted/pro";
 import { photosOfArticle } from "@/lib/server/store/db";
 import type { Article, Photo } from "@/lib/types";
 import { suggestCategory } from "@/lib/listing/category";
+import type { VintedImport } from "@/lib/vinted/types";
 
 /** Données d'un article pour le panneau de l'extension : rappels des listes de Vinted et photos préparées. */
 
@@ -38,4 +39,24 @@ export function preparedPhotos(a: Article, order?: string[]) {
     photos = [...photos].sort((x, y) => rank(x.photoId) - rank(y.photoId));
   }
   return { kept, stale, keys: stale ? [] : photos.map((p) => p.key) };
+}
+
+/**
+ * Republication à l'identique : ce que l'annonce d'origine affichait sur Vinted (relevé sur son dressing ou sa page)
+ * complète la fiche. Ces libellés sont ceux des listes de Vinted, donc retrouvés tels quels. Une valeur confirmée
+ * dans REWEAR reste prioritaire ; à défaut, la valeur de la fiche même non confirmée (elle était déjà en ligne).
+ */
+export function republishHints(a: Article, imp: VintedImport | null) {
+  const h = hintsOf(a);
+  const path = (imp?.category ?? []).filter((x) => !/^(accueil|home)$/i.test(x.trim()));
+  const pick = (confirmed: string, fromVinted: string | undefined, raw: string) => confirmed || (fromVinted ?? "").trim() || raw.trim();
+  return {
+    ...h,
+    categorie: a.vinted?.category ?? (path.length ? path.join(" › ") : h.categorie),
+    marque: pick(h.marque, imp?.brand, a.fields.marque.value),
+    taille: pick(h.taille, imp?.size, a.fields.taille.value),
+    etat: pick(h.etat, imp?.etat, a.fields.etat.value),
+    couleur: pick(h.couleur, imp?.couleur, a.fields.couleur.value),
+    matiere: pick(h.matiere, imp?.matiere, a.fields.matiere.value),
+  };
 }

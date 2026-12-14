@@ -166,7 +166,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   // sync : relever votre dressing, vos annonces et vos conversations quand vous les ouvrez (lecture seule)
   // autoAdd : dans un lot de republication, « Ajouter » est cliqué pour vous quand tout est rempli.
   // Désactivé par défaut : vous cliquez vous-même (choix du 13 novembre ; un clic automatique augmente le risque de suspension).
-  const prefs = { autoOpen: false, fillMode: "remplir", sync: true, autoAdd: false };
+  const prefs = { autoOpen: false, fillMode: "remplir", sync: true, autoAdd: true, colis: "petit" };
   // dernier formulaire rempli : { id, ref, at, taskId?, oldUrl? }, gardé 24 h et partagé entre les onglets
   let last = null;
   const pendingLast = () => !!last && Date.now() - last.at < DAY;
@@ -329,9 +329,43 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       inside.sort((x, y) => words(optionName(y)).length - words(optionName(x)).length);
       if (inside.length === 1 || (inside.length > 1 && words(optionName(inside[0])).length > words(optionName(inside[1])).length)) li = inside[0];
     }
+    if (!li && id === "size") {
+      // « W30 | FR 40 », « M / 38 / 10 » : une seule ligne de la liste égale à l'un des morceaux
+      const parts = String(value).split(/\s*[|/]\s*/).map(words).filter(Boolean);
+      const hits = lis.filter((l) => words(optionName(l)) === want || parts.includes(words(optionName(l))) || words(optionName(l)).split(" ").join(" ") === parts.join(" "));
+      if (hits.length === 1) li = hits[0];
+    }
     if (li) choose(li);
     await closeList(input);
     return !!li;
+  }
+
+  /** Format du colis (Petit / Moyen / Grand) : coché d'après vos réglages, seulement dans la rubrique du colis. */
+  async function pickPackage(size) {
+    if (!size) return null;
+    const want = new RegExp(`^\\s*${size}\\b`, "i");
+    const inColis = (n) => {
+      for (let k = 0, a = n; k < 9 && a && a !== document.body; k++, a = a.parentElement) if (/colis|format|package|envoi/i.test((a.innerText || "").slice(0, 600))) return true;
+      return false;
+    };
+    const find = () => {
+      const cands = [...document.querySelectorAll('main input[type="radio"], main [role="radio"], main [data-testid*="package"]')];
+      for (const c of cands) {
+        const box = c.matches("input") ? c.closest("label, li, [data-testid]") || c.parentElement : c;
+        if (!box || !want.test(box.innerText || "") || !inColis(box)) continue;
+        return { c, box };
+      }
+      return null;
+    };
+    const hit = await waitFor(find, 4000);
+    if (!hit) return false;
+    const checked = hit.c.checked || hit.c.getAttribute("aria-checked") === "true" || !!hit.box.querySelector('input[type="radio"]:checked');
+    if (!checked) {
+      (hit.c.matches("input") ? hit.box : hit.c).click();
+      await sleep(250);
+      if (hit.c.matches("input") && !hit.c.checked) hit.c.click();
+    }
+    return true;
   }
 
   /**
@@ -430,6 +464,13 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       let ok = false;
       for (const v of values) ok = (await pickOption(id, v, search)) || ok;
       (ok ? res.chosen : res.left).push(label);
+    }
+    // format du colis : toujours celui choisi dans les réglages (Petit par défaut)
+    if (prefs.colis) {
+      report("Format du colis…");
+      const p = await pickPackage(prefs.colis);
+      if (p) res.chosen.push(`colis ${prefs.colis}`);
+      else if (p === false) res.packageMissing = true;
     }
     return res;
   }
@@ -1415,7 +1456,9 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   }
 
   // formulaire entièrement rempli : textes, photos déposées, aucune liste à choisir
-  const complete = (r) => !!r && !r.copyMode && !r.missing.length && r.photos > 0 && !!r.lists && !r.lists.left.length;
+  // catégorie et état sont obligatoires ; une liste facultative restée vide (matière…) ne bloque pas.
+  // Si Vinted refuse quand même, son message en rouge est signalé et rien n'est forcé.
+  const complete = (r) => !!r && !r.copyMode && !r.missing.length && (r.photos > 0 || r.photosKept) && !!r.lists && r.lists.categoryDone && !r.lists.left.some((x) => x === "catégorie" || x === "état");
 
   /** Lot : clique « Ajouter » après 5 s (annulable), une fois les photos affichées par Vinted. */
   async function autoAdd() {
@@ -1646,6 +1689,16 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
               { class: "muted", style: "display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer" },
               el("input", { type: "checkbox", "data-rw": "auto-add", checked: prefs.autoAdd, on: { change: (e) => savePrefs({ autoAdd: e.target.checked }) } }),
               "Cliquer « Ajouter » pour moi quand tout est rempli",
+            ),
+            el(
+              "label",
+              { class: "muted", style: "display:flex;gap:8px;align-items:center;margin-top:6px" },
+              "Format du colis",
+              el(
+                "select",
+                { class: "q", style: "width:auto;padding:4px 8px", "data-rw": "colis", on: { change: (e) => savePrefs({ colis: e.target.value }) } },
+                ...[["petit", "Petit"], ["moyen", "Moyen"], ["grand", "Grand"], ["", "Laisser Vinted choisir"]].map(([v, t]) => el("option", { value: v, selected: prefs.colis === v, text: t })),
+              ),
             ),
             runState.error ? el("div", { class: "err", style: "margin-top:6px", text: runState.error }) : null,
             item && item.step === "a_ajouter" && !/^\/items\/new/.test(location.pathname)
@@ -1908,7 +1961,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   function savePrefs(change) {
     Object.assign(prefs, change);
     try {
-      chrome.storage.local.set({ prefs: { ...prefs } });
+      chrome.storage.local.set({ prefs: { ...prefs, autoAddV2: prefs.autoAdd } });
     } catch {
       // extension rechargée : réglage gardé pour cette page
     }
@@ -2029,7 +2082,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     if (!document.body) return setTimeout(boot, 200);
     try {
       chrome.storage.local.get({ prefs: null, last: null }, (c) => {
-        if (c && c.prefs) Object.assign(prefs, { autoOpen: !!c.prefs.autoOpen, fillMode: c.prefs.fillMode === "copier" ? "copier" : "remplir", sync: c.prefs.sync !== false, autoAdd: c.prefs.autoAdd === true });
+        if (c && c.prefs) Object.assign(prefs, { autoOpen: !!c.prefs.autoOpen, fillMode: c.prefs.fillMode === "copier" ? "copier" : "remplir", sync: c.prefs.sync !== false, autoAdd: c.prefs.autoAddV2 !== false, colis: ["petit", "moyen", "grand", ""].includes(c.prefs.colis) ? c.prefs.colis : "petit" });
         if (c && c.last && Number.isFinite(c.last.at) && Date.now() - c.last.at < DAY) last = c.last;
         sync(true);
         scheduleSync();
