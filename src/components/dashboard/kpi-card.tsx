@@ -3,10 +3,24 @@
 import { useMemo, useState } from "react";
 import clsx from "clsx";
 import { computeKpis, PERIOD_LABELS, type Period } from "@/lib/kpi";
-import { euros } from "@/lib/stock";
+import { euros, stockOf } from "@/lib/stock";
 import { useStudio } from "@/lib/client/store";
+import type { Article } from "@/lib/types";
+import { RevenueChart } from "./revenue-chart";
 
 const pct = (n: number | null) => (n === null ? "—" : `${Math.round(n * 100)} %`);
+
+/** Ventes du stock et bornes de la courbe pour la période (appelé une fois le stock chargé, donc au navigateur). */
+function chartData(list: Article[], period: Period, now = Date.now()) {
+  const sales = list.flatMap((a) => {
+    const s = stockOf(a);
+    return !a.demo && (s.stage === "vendu" || s.stage === "expedie") && s.soldAt && s.salePrice !== null ? [{ date: s.soldAt, amount: s.salePrice }] : [];
+  });
+  const first = sales.reduce((m, s) => Math.min(m, s.date), now);
+  // mêmes bornes que les chiffres clés, pour que le total de la courbe soit celui de la tuile
+  const from = period === "7j" ? now - 7 * 86_400_000 : period === "30j" ? now - 30 * 86_400_000 : Math.min(first, now - 30 * 86_400_000);
+  return { sales, from, to: now };
+}
 
 /** Chiffres clés : ventes, marge, délai, marques. */
 export function KpiCard() {
@@ -16,6 +30,7 @@ export function KpiCard() {
   const list = useMemo(() => Object.values(articles), [articles]);
   // calculés seulement une fois le stock chargé (jamais pendant le rendu serveur : ils lisent l'heure)
   const k = useMemo(() => (ready ? computeKpis(list, period) : null), [ready, list, period]);
+  const chart = useMemo(() => (ready ? chartData(list, period) : null), [ready, list, period]);
   const active = list.some((a) => !a.demo && a.stock && a.stock.stage !== "atelier");
   // les alertes et notifications vivent dans « À faire » et sous la cloche ; ici, seulement les chiffres
   if (!ready || !k || !active) return null;
@@ -62,6 +77,8 @@ export function KpiCard() {
           </div>
         ))}
       </dl>
+
+      {chart && <RevenueChart sales={chart.sales} from={chart.from} to={chart.to} />}
 
       <div className="mt-5">
         <div>

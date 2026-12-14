@@ -20,6 +20,8 @@ export function previewKey(photo: Photo, stage: Stage, frame: ExportFrame, maxEd
     photo.adjust.auto ? 1 : 0,
     photo.adjust.exposure,
     photo.adjust.warmth,
+    photo.adjust.intensity ?? 100,
+    photo.adjust.unwrinkle ?? "d",
     photo.adjust.rotation,
     photo.adjust.autoStraighten ? 1 : 0,
     stage.style,

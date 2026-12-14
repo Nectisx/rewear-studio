@@ -17,6 +17,7 @@ export type NavKey =
   | "vinted-offres"
   | "vinted-notifications"
   | "vinted-ventes"
+  | "comptabilite"
   | "vinted-planning"
   | "vinted-journal"
   | "vinted-reglages"
@@ -55,6 +56,7 @@ export const PAGES: Record<NavKey, PageInfo> = {
   "vinted-offres": { label: "Messages et offres", href: "/vinted/offres", section: "vendre", navAs: "vinted-messages", subtitle: "Offres reçues, avec un conseil selon votre prix plancher." },
   "vinted-notifications": { label: "Notifications", href: "/vinted/notifications", section: "vendre", navAs: "dashboard" },
   "vinted-ventes": { label: "Ventes et expéditions", href: "/vinted/ventes", section: "vendre", subtitle: "Commandes, bordereaux et colis à envoyer." },
+  comptabilite: { label: "Comptabilité", href: "/comptabilite", section: "vendre", subtitle: "Montant à déclarer à l'Urssaf, échéance et registres pour ton comptable." },
   "vinted-planning": { label: "Planning", href: "/vinted/planning", section: "vendre", subtitle: "Publications et republications à venir." },
   "vinted-journal": { label: "Historique", href: "/vinted/journal", subtitle: "Tout ce qui s'est passé, par vous ou par l'app." },
   "vinted-reglages": { label: "Règles Vinted", href: "/vinted/reglages", section: "reglages", navAs: "reglages", subtitle: "Messagerie, négociation, publication et republication." },

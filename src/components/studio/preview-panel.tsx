@@ -23,7 +23,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { toast } from "sonner";
-import { FRAME_LABELS, ROLE_LABELS } from "@/lib/constants";
+import { DEFAULT_UNWRINKLE, FRAME_LABELS, ROLE_LABELS } from "@/lib/constants";
 import type { Article, ExportFrame, Photo, PhotoVersion } from "@/lib/types";
 import { updateArticle, updatePhoto, photoNeedsSegmentation, photoUsesCutout, useStudio } from "@/lib/client/store";
 import { activeVersion, effectiveStyle, type RenderMode } from "@/lib/client/image/compose";
@@ -113,7 +113,7 @@ export function PreviewPanel({
 
   return (
     <div className="grid gap-4">
-      <section className="card overflow-hidden" aria-label={`Aperçu de la photo ${index + 1}`}>
+      <section className="card min-w-0 overflow-hidden" aria-label={`Aperçu de la photo ${index + 1}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2.5 sm:px-4">
           <p className="min-w-0 truncate text-sm">
             <span className="font-mono text-fg-subtle">{String(index + 1).padStart(2, "0")}</span>{" "}
@@ -152,7 +152,7 @@ export function PreviewPanel({
         </div>
 
         <div className="checker relative">
-          <div className="relative mx-auto w-full" style={{ aspectRatio: String(ratio), maxHeight: desktop ? "calc(100dvh - 330px)" : "70dvh", maxWidth: desktop ? `calc((100dvh - 330px) * ${ratio})` : undefined }}>
+          <div className="relative mx-auto w-full" style={{ aspectRatio: String(ratio), maxHeight: desktop ? "max(340px, calc(100dvh - 330px))" : "70dvh", maxWidth: desktop ? `calc(max(340px, calc(100dvh - 330px)) * ${ratio})` : undefined }}>
             {cropping ? (
               <CropEditor photo={photo} onDone={() => setCropping(false)} />
             ) : effectiveView === "compare" ? (
@@ -483,6 +483,17 @@ function PhotoControls({
           onChange={(v) => setOne((p) => void (p.adjust.rotation = v))}
           format={(v) => `${v > 0 ? "+" : ""}${v}°`}
         />
+        {(cutout || multi) && (
+          <SliderField
+            label="Défroissage (sans IA)"
+            value={photo.adjust.unwrinkle ?? DEFAULT_UNWRINKLE}
+            min={0}
+            max={100}
+            step={5}
+            onChange={(v) => setAll((p) => void (p.adjust.unwrinkle = v))}
+            format={(v) => (v === 0 ? "aucun" : `${v} %`)}
+          />
+        )}
         <div className="grid content-start gap-1">
           <Toggle
             checked={photo.adjust.auto}

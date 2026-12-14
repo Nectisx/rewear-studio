@@ -30,6 +30,7 @@ const PAGE_KEYS: NavKey[] = [
   "vinted-messages",
   "vinted-offres",
   "vinted-ventes",
+  "comptabilite",
   "vinted-planning",
   "vinted-accueil",
   "vinted-notifications",

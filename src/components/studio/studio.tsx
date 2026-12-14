@@ -368,7 +368,7 @@ function StudioView({ id }: { id: string }) {
       </header>
 
       {desktop ? (
-        <div className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-[320px_minmax(0,1fr)_400px] gap-4 p-4 xl:grid-cols-[340px_minmax(0,1fr)_440px]">
+        <div className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-[300px_minmax(0,1fr)_270px] gap-4 p-4 xl:grid-cols-[320px_minmax(0,1fr)_300px] 2xl:grid-cols-[340px_minmax(0,1fr)_440px]">
           <aside id="col-photos" tabIndex={-1} className="scrollbar-thin card min-h-0 overflow-y-auto p-4 transition-shadow data-[flash]:ring-2 data-[flash]:ring-primary/70" aria-label="Photos et fond">
             <PhotosPanel article={article} photos={photos} activeId={active?.id ?? null} onSelect={setActiveId} inputsRef={inputs} importing={importing} selection={selection} />
             <div className="mt-6">

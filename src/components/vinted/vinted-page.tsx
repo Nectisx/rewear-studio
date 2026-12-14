@@ -48,6 +48,8 @@ import { saveVintedSettings, useVinted, useVintedPolling, vintedAccount, vintedA
 import { loadOntology, prepareVintedPhotos, photosSignature, setProMapping, suggestMapping, useOntology } from "@/lib/client/vinted-pro";
 import { articlePhotos, missingReasons } from "@/lib/client/store";
 import { FinalThumb } from "../final-thumb";
+import { cropOrderLabel, ExtendButton, LabelTools } from "./shipping-tools";
+import { useComptaPrefs } from "@/lib/client/compta-prefs";
 import { mappingOf, packageOptions, proBrand, proProblems, sizeOptions } from "@/lib/vinted/pro";
 import { Button } from "../ui/button";
 import { ConfirmDialog, Notice, Toggle } from "../ui/primitives";
@@ -1699,7 +1701,22 @@ function OffersTab({ state, articles }: { state: VintedState; articles: Record<s
 // ---------------------------------------------------------------------------
 
 function SalesTab({ state, articles }: { state: VintedState; articles: Record<string, Article> }) {
-  if (!state.orders.length) return <Empty>Aucune vente pour le moment.</Empty>;
+  return (
+    <div className="grid gap-3">
+      <LabelTools />
+      {state.orders.length ? <SalesList state={state} articles={articles} /> : <Empty>Aucune vente pour le moment.</Empty>}
+    </div>
+  );
+}
+
+const articleTitle = (articles: Record<string, Article>, id: string | undefined) => {
+  const a = id ? articles[id] : null;
+  return a ? a.listing.title || a.fields.type.value || "ton article" : "ton article";
+};
+
+function SalesList({ state, articles }: { state: VintedState; articles: Record<string, Article> }) {
+  const labelOpts = useComptaPrefs((s) => s.labels);
+  const extensions = useComptaPrefs((s) => s.extensions);
   const toShip = state.orders.filter((o) => o.status === "a_expedier");
   const withLabel = toShip.filter((o) => o.labelCode?.startsWith("SIM-") || o.remoteId);
   const remote = withLabel.some((o) => o.remoteId);
@@ -1742,9 +1759,24 @@ function SalesTab({ state, articles }: { state: VintedState; articles: Record<st
               {o.buyer} · vendu {when(o.at, state.now)} · {o.status === "expedie" ? `expédié ${when(o.shippedAt ?? o.at, state.now)}` : "à expédier"}
               {o.remindedAt && o.status !== "expedie" && " · rappel envoyé"}
               {o.tracking && ` · ${o.carrier ?? "transporteur"} ${o.tracking}`}
+              {extensions[o.id] && o.status !== "expedie" && ` · prolongation demandée ${when(extensions[o.id], state.now)}`}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {o.remoteId && (
+              <Button
+                size="sm"
+                onClick={() =>
+                  void cropOrderLabel(o.id, labelOpts).then(
+                    () => toast.success("Bordereau recadré"),
+                    (e: unknown) => toast.error("Recadrage impossible", { description: e instanceof Error ? e.message : undefined }),
+                  )
+                }
+              >
+                Pour imprimante d&apos;étiquettes
+              </Button>
+            )}
+            {o.status === "a_expedier" && <ExtendButton order={o} articleName={articleTitle(articles, o.articleIds[0])} />}
             {(o.labelCode?.startsWith("SIM-") || o.remoteId) && (
               <a href={`/api/vinted/label/${o.id}`} target="_blank" rel="noreferrer" className="focus-ring inline-flex h-9 items-center rounded-md border border-white/10 px-3.5 text-[13px] text-fg-muted hover:text-fg">
                 {o.remoteId ? "Bordereau Vinted (PDF)" : "Bordereau (simulé)"}

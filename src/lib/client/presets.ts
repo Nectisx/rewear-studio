@@ -66,7 +66,7 @@ export function settingsFromArticle(a: Article, photos: Photo[]): PresetSettings
     includeText: a.exportPrefs.includeText,
     length: a.listing.length,
     adjust: ref
-      ? { auto: ref.adjust.auto, exposure: ref.adjust.exposure, warmth: ref.adjust.warmth, autoStraighten: ref.adjust.autoStraighten }
+      ? { auto: ref.adjust.auto, exposure: ref.adjust.exposure, warmth: ref.adjust.warmth, autoStraighten: ref.adjust.autoStraighten, unwrinkle: ref.adjust.unwrinkle }
       : { ...DEFAULT_PRESET_SETTINGS.adjust },
     dewrinkle: ref ? ref.dewrinkle : false,
     closeupsKeepBackground: photos.length ? photos.filter((p) => CLOSEUP_ROLES.includes(p.role)).every((p) => p.keepOriginalBackground) : true,
@@ -76,6 +76,7 @@ export function settingsFromArticle(a: Article, photos: Photo[]): PresetSettings
 /** Réglages photo d'un préréglage, appliqués à une photo (sans toucher à sa rotation ni à son recadrage). */
 export function applyPhotoSettings(p: Photo, s: PresetSettings, opts: { demo?: boolean }) {
   p.adjust = { ...p.adjust, auto: s.adjust.auto, exposure: s.adjust.exposure, warmth: s.adjust.warmth, autoStraighten: s.adjust.autoStraighten };
+  if (s.adjust.unwrinkle !== undefined) p.adjust.unwrinkle = s.adjust.unwrinkle;
   const closeup = CLOSEUP_ROLES.includes(p.role);
   if (!p.detailCrop) p.keepOriginalBackground = s.closeupsKeepBackground ? closeup : false;
   p.dewrinkle = !opts.demo && s.dewrinkle && !NO_DEWRINKLE_ROLES.includes(p.role);

@@ -6,11 +6,12 @@
  * l'exposition et la balance des blancs. Aucun pixel de l'article n'est régénéré.
  */
 
-import { FRAME_LABELS, MARGIN_LABELS, STYLE_COLORS, STYLE_TEXTURES } from "../../constants";
+import { DEFAULT_UNWRINKLE, FRAME_LABELS, MARGIN_LABELS, STYLE_COLORS, STYLE_TEXTURES } from "../../constants";
 import type { BackgroundStyle, ExportFrame, Margin, Photo, PhotoAdjust, PhotoVersion } from "../../types";
 import { getBlob } from "../db";
 import { useStudio } from "../store";
 import { ctx2d, decodeBlob, linearToSrgb, loadImage, makeCanvas, resizeTo, sourceSize, srgbToLinear, type Source } from "./canvas";
+import { unwrinkleAmount, unwrinkleRgba } from "./unwrinkle";
 import { boxBlur, downsampleMask, maskFromSource, maskStats, rotatedBox, type MaskData, type MaskStats } from "./mask";
 
 class LRU<V> {
@@ -242,7 +243,9 @@ async function getToned(photo: Photo, version: PhotoVersion | null): Promise<HTM
 }
 
 async function getCutout(photo: Photo, version: PhotoVersion): Promise<HTMLCanvasElement> {
-  const k = `${photo.id}:${version.id}:${toneKey(photo.adjust)}`;
+  // repassage IA déjà appliqué : pas de défroissage en plus
+  const unwrinkle = version.generative ? 0 : unwrinkleAmount(photo.adjust.unwrinkle ?? DEFAULT_UNWRINKLE);
+  const k = `${photo.id}:${version.id}:${toneKey(photo.adjust)}:${unwrinkle}`;
   const hit = cutoutCache.get(k);
   if (hit) return hit;
   const toned = await getToned(photo, version);
@@ -254,6 +257,7 @@ async function getCutout(photo: Photo, version: PhotoVersion): Promise<HTMLCanva
   x.drawImage(toned, 0, 0);
   const img = x.getImageData(0, 0, W, H);
   const d = img.data;
+  unwrinkleRgba(d, W, H, mask.a, unwrinkle);
   for (let j = 0, i = 3; j < mask.a.length; j++, i += 4) d[i] = mask.a[j];
   x.putImageData(img, 0, 0);
   cutoutCache.set(k, c);

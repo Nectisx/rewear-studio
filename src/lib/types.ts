@@ -217,6 +217,8 @@ export interface PhotoAdjust {
   /** Rotation manuelle en degrés (-15..15), ajoutée au redressement auto. */
   rotation: number;
   autoStraighten: boolean;
+  /** Défroissage sans IA du vêtement détouré, 0..100. Absent : valeur par défaut. */
+  unwrinkle?: number;
 }
 
 export interface PhotoQuality {
@@ -372,7 +374,7 @@ export interface PresetSettings {
   includeOriginals: boolean;
   includeText: boolean;
   length: DescriptionLength;
-  adjust: { auto: boolean; exposure: number; warmth: number; autoStraighten: boolean };
+  adjust: { auto: boolean; exposure: number; warmth: number; autoStraighten: boolean; unwrinkle?: number };
   dewrinkle: boolean;
   /** Les gros plans (étiquette, logo, détail, défaut) gardent leur fond d'origine. */
   closeupsKeepBackground: boolean;

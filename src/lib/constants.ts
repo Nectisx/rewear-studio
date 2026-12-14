@@ -70,6 +70,9 @@ export const SCENE_CATALOG: { id: string; label: string; hint: string; prompt: s
   { id: "marbre-blanc", label: "Marbre blanc", hint: "Marbre veiné de gris", prompt: "a white marble surface with soft grey veins" },
 ];
 
+/** Défroissage sans IA par défaut (0..100) : plis atténués, logo et défauts gardés. */
+export const DEFAULT_UNWRINKLE = 70;
+
 export const DEFAULT_PRESET_SETTINGS: PresetSettings = {
   style: "blanc",
   sceneId: null,

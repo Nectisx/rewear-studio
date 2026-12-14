@@ -8,6 +8,7 @@ import { create } from "zustand";
 import {
   Bell,
   Boxes,
+  Calculator,
   CalendarClock,
   ChevronRight,
   Home,
@@ -181,6 +182,7 @@ function Sidebar({ active, rail, drawer, onNavigate, onClose }: { active: NavKey
         item("vinted-republier", RefreshCw),
         item("vinted-messages", MessageCircle, c.messages + c.offers),
         item("vinted-ventes", Truck, c.toShip, "warn"),
+        item("comptabilite", Calculator),
         item("vinted-planning", CalendarClock),
       ],
     },
