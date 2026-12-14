@@ -70,33 +70,49 @@
     el("style", {
       text: `
 :host{all:initial}
-*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-.launch{min-width:48px;height:48px;padding:0 14px;border-radius:12px;border:0;background:#0b6b58;color:#fff;font-weight:800;font-size:20px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-.panel{width:360px;max-width:calc(100vw - 24px);height:min(78vh,640px);display:flex;flex-direction:column;background:#0f1623;color:#e6ebf2;border:1px solid #2b384d;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.45);overflow:hidden;font-size:13px;line-height:1.45}
-.head{cursor:move;user-select:none;touch-action:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#141d2b;border-bottom:1px solid #2b384d}
-.head strong{font-size:14px}
-.x{background:transparent;border:0;color:#b3bccb;font-size:18px;cursor:pointer;line-height:1}
-.body{padding:12px;overflow-y:auto;overflow-x:hidden;flex:1;min-height:0}
-.muted{color:#8a93a3}.sub{color:#b3bccb}
-a{color:#1abb9c}
-.err{color:#ffb4a8}.ok{color:#1abb9c}
-.card{border:1px solid #2b384d;border-radius:8px;padding:10px;margin-top:8px;background:#1a2332}
+*{box-sizing:border-box;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
+.launch{position:relative;z-index:2;min-width:48px;height:48px;padding:0 14px;border-radius:14px;border:1px solid rgba(160,175,255,.22);background:linear-gradient(115deg,#7af3ff,#45e6ff 40%,#a08bff);color:#001a24;font-weight:800;font-size:20px;cursor:pointer;box-shadow:0 0 0 1px rgba(69,230,255,.25),0 10px 30px -8px rgba(69,230,255,.55),0 12px 36px -12px rgba(160,139,255,.6)}
+.launch.run{display:flex;align-items:center;gap:10px;height:52px;padding:0 16px 0 10px;background:rgba(10,13,28,.92);color:#eef1fb;font-size:13px;backdrop-filter:blur(14px);border:1px solid transparent;background-clip:padding-box;box-shadow:0 0 0 1px rgba(69,230,255,.35),0 0 24px -6px rgba(69,230,255,.45),0 14px 36px -10px rgba(0,0,0,.7)}
+.launch.run.done{box-shadow:0 0 0 1px rgba(127,240,180,.45),0 0 26px -6px rgba(69,230,255,.55),0 14px 36px -10px rgba(0,0,0,.7)}
+.launch .lt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;text-align:left;max-width:230px}
+.launch .lt b{font-size:13px;font-weight:700;letter-spacing:-.01em}
+.launch .lt small{font-size:11.5px;font-weight:500;color:#aab2d0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
+.ring .arc{transition:stroke-dasharray .6s cubic-bezier(.2,.7,.2,1)}
+.screen{position:fixed;inset:0;z-index:1;display:grid;place-items:center;background:radial-gradient(ellipse 60% 50% at 50% 0%,rgba(69,230,255,.14),transparent 70%),radial-gradient(ellipse 50% 40% at 0% 100%,rgba(160,139,255,.14),transparent 70%),#04050c;animation:fi .25s ease-out both}
+.screen .sc{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:420px;padding:28px;text-align:center;color:#eef1fb}
+.screen strong{font-size:22px;letter-spacing:-.02em;margin-top:6px}
+.screen p{margin:0;font-size:14px;color:#b8bfd8;line-height:1.5}
+.screen p.muted{font-size:12.5px;color:#8f97b8}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.screen{animation:none}.ring .arc{transition:none}}
+.panel{width:360px;max-width:calc(100vw - 24px);height:min(78vh,640px);display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(69,230,255,.05),transparent 30%),#0a0d1c;color:#eef1fb;border:1px solid rgba(160,175,255,.16);border-radius:16px;box-shadow:0 0 0 1px rgba(69,230,255,.12),0 0 40px -14px rgba(69,230,255,.35),0 18px 48px rgba(0,0,0,.6);overflow:hidden;font-size:13px;line-height:1.45}
+.head{cursor:move;user-select:none;touch-action:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;background:rgba(255,255,255,.02);border-bottom:1px solid rgba(160,175,255,.12)}
+.head strong{font-size:14px;letter-spacing:-.01em;background:linear-gradient(100deg,#fff,#b9ecff 60%,#c3b5ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.x{background:transparent;border:0;color:#aab2d0;font-size:18px;cursor:pointer;line-height:1}
+.body{padding:12px;overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:rgba(160,175,255,.25) transparent}
+.muted{color:#8f97b8}.sub{color:#b8bfd8}
+a{color:#45e6ff}
+.err{color:#ff9fb1}.ok{color:#7ff0b4}
+.card{border:1px solid rgba(160,175,255,.13);border-radius:12px;padding:11px;margin-top:8px;background:rgba(19,23,44,.75)}
+.card.ok{border-color:rgba(127,240,180,.3);background:rgba(127,240,180,.07)}
 .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .row>div{min-width:0;flex:1 1 180px}
 .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-button.b{min-height:32px;padding:6px 12px;border-radius:6px;border:0;background:#0b6b58;color:#fff;font-weight:600;font-size:13px;line-height:1.3;cursor:pointer}
+button.b{min-height:32px;padding:6px 12px;border-radius:9px;border:0;background:linear-gradient(115deg,#7af3ff,#45e6ff 40%,#a08bff);color:#001a24;font-weight:700;font-size:13px;line-height:1.3;cursor:pointer;box-shadow:0 6px 18px -8px rgba(69,230,255,.7)}
+button.b:hover{filter:brightness(1.08)}
 button.b:disabled{opacity:.5;cursor:default}
-button.g{background:transparent;border:1px solid #354359;color:#b3bccb}
-input.q,textarea.r{width:100%;border-radius:6px;border:1px solid #354359;background:#121a28;color:#e6ebf2;padding:8px 10px;font-size:13px}
+button.g{background:transparent;border:1px solid rgba(160,175,255,.25);color:#b8bfd8;box-shadow:none}
+input.q,textarea.r{width:100%;border-radius:9px;border:1px solid rgba(160,175,255,.2);background:#0d1124;color:#eef1fb;padding:8px 10px;font-size:13px}
+input.q:focus,textarea.r:focus{outline:2px solid #45e6ff;outline-offset:1px}
 textarea.r{min-height:92px;resize:vertical;line-height:1.45}
 ul{margin:6px 0 0;padding-left:18px}li{margin:2px 0}ul.k{list-style:none;padding-left:0}
-.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;background:rgba(26,187,156,.15);color:#1abb9c;margin-left:6px}
-.tag.w{background:rgba(255,193,7,.14);color:#ffe08a}
-.warn{background:rgba(255,193,7,.12);border:1px solid rgba(255,193,7,.35);color:#ffe08a;border-radius:8px;padding:8px 10px;margin-top:8px}
-button.l{background:transparent;border:0;color:#1abb9c;padding:0;font-size:12px;cursor:pointer;text-decoration:underline}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;background:rgba(69,230,255,.13);color:#45e6ff;margin-left:6px}
+.tag.w{background:rgba(255,211,110,.14);color:#ffd36e}
+.warn{background:rgba(255,211,110,.1);border:1px solid rgba(255,211,110,.32);color:#ffe3a0;border-radius:10px;padding:8px 10px;margin-top:8px}
+button.l{background:transparent;border:0;color:#45e6ff;padding:0;font-size:12px;cursor:pointer;text-decoration:underline}
 li.h{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.foot{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid #2b384d;background:#141d2b}
-table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.d td{padding:3px 0;border-bottom:1px solid #243044;vertical-align:top}table.d td+td{text-align:right}
+.foot{display:flex;justify-content:space-between;gap:8px;padding:8px 14px;border-top:1px solid rgba(160,175,255,.12);background:rgba(255,255,255,.02)}
+table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.d td{padding:3px 0;border-bottom:1px solid rgba(160,175,255,.12);vertical-align:top}table.d td+td{text-align:right}
 `,
     }),
   );
@@ -180,6 +196,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     // sur l'annonce, le panneau reste le temps d'afficher la confirmation
     return (
       !!runState.run ||
+      !!runDoneInfo() ||
       v === "vendre" ||
       v === "messages" ||
       (v === "dressing" && prefs.sync && ownCloset()) ||
@@ -1193,6 +1210,101 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   const RUN_KEY = "rewear-run-driver";
   const FINAL_STEPS = ["fait", "erreur", "annule"];
   const RUN_PAUSE = 10; // secondes entre deux articles
+  const DONE_KEY = "rewear-run-done";
+  const NS = "http://www.w3.org/2000/svg";
+
+  /** Page d'erreur de Vinted (annonce supprimée, lien mort) : « Page not found », « Page introuvable »… */
+  const pageNotFound = () => {
+    const h = document.querySelector("main h1, h1");
+    const t = `${(h && h.innerText) || ""} ${document.title || ""}`;
+    return /page not found|page introuvable|cette page n'existe|n'existe plus|n'est plus disponible|\b404\b/i.test(t);
+  };
+  /** L'annonce n'existe plus sur Vinted (supprimée) : vérifié sans ouvrir sa page. */
+  async function itemGone(id) {
+    if (!id) return false;
+    try {
+      const r = await fetch(`${location.origin}/items/${id}`, { credentials: "include", cache: "no-store" });
+      return r.status === 404 || r.status === 410;
+    } catch {
+      return false;
+    }
+  }
+  /** Lot terminé dans cet onglet : gardé le temps d'afficher l'anneau à 100 %, même après un changement de page. */
+  const runDoneInfo = () => {
+    try {
+      const d = JSON.parse(sessionStorage.getItem(DONE_KEY) || "null");
+      return d && Date.now() - d.at < 90000 ? d : null;
+    } catch {
+      return null;
+    }
+  };
+  const setRunDone = (d) => {
+    try {
+      if (d) sessionStorage.setItem(DONE_KEY, JSON.stringify({ ...d, at: Date.now() }));
+      else sessionStorage.removeItem(DONE_KEY);
+    } catch {
+      // stockage de l'onglet indisponible
+    }
+  };
+  // avancement d'un article en cours, pour l'anneau (0 à 1)
+  const STEP_SHARE = { attente: 0.1, suppression: 0.4, supprimee: 0.6, remplissage: 0.6, a_ajouter: 0.85 };
+  const runPct = () => {
+    const run = runState.run;
+    if (!run) return runDoneInfo() ? 100 : 0;
+    const cur = runCurrent();
+    const part = cur ? STEP_SHARE[cur.step] || 0 : 0;
+    return Math.min(100, Math.round(((runDone() + part) / Math.max(1, run.items.length)) * 100));
+  };
+  /** Anneau de progression de 0 à 100 % (coche quand c'est fini). */
+  function ring(pct, size = 30, stroke = 3.2) {
+    const r = (size - stroke) / 2;
+    const c = 2 * Math.PI * r;
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("class", "ring");
+    svg.setAttribute("aria-hidden", "true");
+    const mk = (tag, attrs) => {
+      const n = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      svg.append(n);
+      return n;
+    };
+    const defs = mk("defs", {});
+    const g = document.createElementNS(NS, "linearGradient");
+    g.setAttribute("id", `rwg${size}`);
+    g.setAttribute("x1", "0");
+    g.setAttribute("y1", "0");
+    g.setAttribute("x2", "1");
+    g.setAttribute("y2", "1");
+    for (const [o, col] of [["0", "#45e6ff"], ["1", "#a08bff"]]) {
+      const st = document.createElementNS(NS, "stop");
+      st.setAttribute("offset", o);
+      st.setAttribute("stop-color", col);
+      g.append(st);
+    }
+    defs.append(g);
+    mk("circle", { cx: size / 2, cy: size / 2, r, fill: "none", stroke: "rgba(160,175,255,.18)", "stroke-width": stroke });
+    mk("circle", {
+      cx: size / 2,
+      cy: size / 2,
+      r,
+      fill: "none",
+      stroke: `url(#rwg${size})`,
+      "stroke-width": stroke,
+      "stroke-linecap": "round",
+      "stroke-dasharray": `${(c * pct) / 100} ${c}`,
+      transform: `rotate(-90 ${size / 2} ${size / 2})`,
+      class: "arc",
+    });
+    if (pct >= 100) mk("path", { d: `M${size * 0.32} ${size * 0.52} l${size * 0.13} ${size * 0.13} l${size * 0.24} -${size * 0.27}`, fill: "none", stroke: "#45e6ff", "stroke-width": stroke * 0.85, "stroke-linecap": "round", "stroke-linejoin": "round" });
+    else {
+      const t = mk("text", { x: size / 2, y: size / 2 + size * 0.11, "text-anchor": "middle", "font-size": size * 0.3, "font-weight": 700, fill: "#eef1fb" });
+      t.textContent = `${pct}`;
+    }
+    return svg;
+  }
   const runState = { run: null, busy: false, countdown: 0, error: "", addIn: 0, addCancel: false };
   const driving = () => {
     try {
@@ -1230,23 +1342,37 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   }
   const report = (articleId, step, extra = {}) => send({ type: "runStep", body: { articleId, step, ...extra } });
 
+  const deleteButton = () =>
+    document.querySelector('[data-testid="item-delete-button"]') ||
+    [...document.querySelectorAll("main button, aside button")].find((b) => /^\s*supprimer(\s+l'article|\s+l'annonce)?\s*$/i.test(b.innerText || "")) ||
+    null;
+
   async function deleteListing(oldId) {
-    const btn = await waitFor(() => document.querySelector('[data-testid="item-delete-button"]'), 10000);
-    if (!btn) throw new Error("Bouton « Supprimer » introuvable sur l'ancienne annonce.");
+    const btn = await waitFor(() => deleteButton() || (pageNotFound() ? "gone" : null), 10000);
+    if (btn === "gone") return;
+    if (!btn) {
+      if (await itemGone(oldId)) return;
+      throw new Error("Bouton « Supprimer » introuvable sur l'annonce (annonce masquée ou réservée ?). Supprimez-la vous-même sur Vinted.");
+    }
     const before = new Set(document.querySelectorAll('[role="dialog"], [data-testid*="modal"]'));
     btn.click();
     // fenêtre de confirmation de Vinted : le bouton qui confirme (jamais « Annuler »)
     const confirm = await waitFor(() => {
       for (const d of document.querySelectorAll('[role="dialog"], [data-testid*="modal"]')) {
         if (before.has(d)) continue;
-        const b = [...d.querySelectorAll("button")].find((x) => /supprimer|confirmer|oui/i.test(x.innerText || "") && !/annuler|non\b/i.test(x.innerText || ""));
+        const b = [...d.querySelectorAll("button")].find((x) => /supprimer|confirmer|oui|delete/i.test(x.innerText || "") && !/annuler|non\b|cancel/i.test(x.innerText || ""));
         if (b) return b;
       }
       return null;
     }, 6000);
     if (confirm) confirm.click();
-    const gone = await waitFor(() => !location.pathname.startsWith(`/items/${oldId}`) || !document.querySelector('[data-testid="item-delete-button"]'), 15000);
-    if (!gone) throw new Error("Suppression non confirmée par Vinted. Supprimez l'annonce vous-même, puis relancez le lot.");
+    // supprimée : Vinted quitte la page, enlève le bouton, ou affiche sa page d'erreur ; sinon on demande à Vinted
+    let gone = false;
+    for (let n = 0; n < 12 && !gone; n++) {
+      await sleep(1500);
+      gone = !location.pathname.startsWith(`/items/${oldId}`) || !deleteButton() || pageNotFound() || (n % 3 === 2 && (await itemGone(oldId)));
+    }
+    if (!gone && !(await itemGone(oldId))) throw new Error("Suppression non confirmée par Vinted. Supprimez l'annonce vous-même, puis relancez le lot.");
   }
 
   async function goNextAfterPause() {
@@ -1260,10 +1386,32 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       }
     }
     render();
+    const prev = runState.run;
     await loadRun();
     const next = runCurrent();
-    if (next && driving()) location.assign(next.oldUrl);
-    else render();
+    if (next && driving()) return void location.assign(next.oldUrl);
+    if (!next && prev) {
+      const items = prev.items.length;
+      finishRun(prev.kind, items);
+      return;
+    }
+    render();
+  }
+
+  /** Lot terminé : anneau à 100 %, puis retour au dressing (plus de page d'erreur de Vinted). */
+  function finishRun(kind, total) {
+    setDriving(false);
+    setRunDone({ kind, total });
+    open = false;
+    render();
+    try {
+      chrome.storage.local.get({ closet: "" }, (c) => {
+        const dest = (c && c.closet) || "/";
+        if (pageNotFound() || view() === "annonce" || location.pathname === "/") setTimeout(() => location.assign(dest), 1800);
+      });
+    } catch {
+      // extension rechargée : on reste sur la page
+    }
   }
 
   // formulaire entièrement rempli : textes, photos déposées, aucune liste à choisir
@@ -1316,6 +1464,11 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       const path = location.pathname;
       const onOld = !!oldId && path.startsWith(`/items/${oldId}`);
       if (item.step === "attente" || item.step === "suppression") {
+        // annonce déjà supprimée sur Vinted (par vous, ou à un essai précédent) : rien à ouvrir
+        if (runState.run.kind === "retirer" && (await itemGone(oldId))) {
+          await report(item.articleId, "supprimee");
+          return void goNextAfterPause();
+        }
         if (!onOld) {
           location.assign(item.oldUrl);
           return;
@@ -1348,7 +1501,7 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
           }
         }
         // annonce déjà supprimée (rechargement en pleine suppression) : la page n'a plus de bouton
-        if (item.step === "suppression" && !document.querySelector('[data-testid="item-delete-button"]')) {
+        if (pageNotFound() || (item.step === "suppression" && !deleteButton())) {
           await report(item.articleId, "supprimee");
         } else {
           await report(item.articleId, "suppression");
@@ -1463,8 +1616,8 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     return el(
       "div",
       { class: "card", "data-rw": "run" },
-      el("div", { class: "row" }, el("strong", { text: `Lot REWEAR · ${done}/${total} ${run.kind === "republier" ? "republiée" : "retirée"}${done > 1 ? "s" : ""}` })),
-      el("div", { style: "margin-top:8px;height:8px;border-radius:999px;background:#243044;overflow:hidden", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done) }, el("div", { style: `height:100%;width:${Math.round((done / Math.max(1, total)) * 100)}%;background:#1abb9c;transition:width .4s` })),
+      el("div", { class: "row", style: "justify-content:flex-start;gap:10px" }, ring(runPct(), 34, 3.4), el("strong", { text: `Lot REWEAR · ${done}/${total} ${run.kind === "republier" ? "republiée" : "retirée"}${done > 1 ? "s" : ""}` })),
+      el("div", { style: "margin-top:8px;height:8px;border-radius:999px;background:rgba(160,175,255,.14);overflow:hidden", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done) }, el("div", { style: `height:100%;width:${runPct()}%;background:linear-gradient(90deg,#45e6ff,#a08bff);box-shadow:0 0 10px rgba(69,230,255,.5);transition:width .4s` })),
       !here
         ? [
             el("div", { class: "sub", style: "margin-top:8px", text: `${total - done} annonce${total - done > 1 ? "s" : ""} à ${verb}. L'extension supprime l'ancienne annonce${run.kind === "republier" ? ", remplit la nouvelle, puis attend votre clic sur « Ajouter »" : ""}.` }),
@@ -1596,11 +1749,66 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     );
   }
 
+  /** Écran REWEAR posé sur la page d'erreur de Vinted pendant un lot (annonce supprimée = page introuvable). */
+  function runScreen(pct, label, sub, done) {
+    return el(
+      "div",
+      { class: "screen", "data-rw": "run-screen" },
+      el(
+        "div",
+        { class: "sc" },
+        ring(pct, 96, 6),
+        el("strong", { text: done ? "C'est fait" : label }),
+        el("p", { text: done ? `${label} : ${sub}. Retour à votre dressing…` : `Annonce supprimée sur Vinted.${sub ? ` ${sub.charAt(0).toUpperCase()}${sub.slice(1)}.` : ""}` }),
+        el("p", { class: "muted", text: "La page « introuvable » de Vinted est normale : l'annonce n'existe plus." }),
+      ),
+    );
+  }
+
   // --- rendu ----------------------------------------------------------------------------------------------
   function render() {
     if (!open) {
       const f = view() === "vendre" ? state.filled : null;
       const confirm = view() === "annonce" && pendingLast();
+      const done = !runState.run ? runDoneInfo() : null;
+      if (runState.run || done) {
+        const pct = runPct();
+        const cur = runCurrent();
+        const label = done
+          ? `${done.kind === "republier" ? "Republication" : "Retrait"} terminé`
+          : `${runState.run.kind === "republier" ? "Republication" : "Retrait"} · ${runDone()}/${runState.run.items.length}`;
+        const sub = done
+          ? `${done.total} annonce${done.total > 1 ? "s" : ""}`
+          : runState.countdown
+            ? `suivant dans ${runState.countdown} s`
+            : cur && cur.step === "a_ajouter" && driving() && !prefs.autoAdd
+              ? "cliquez « Ajouter »"
+              : cur
+                ? `${cur.ref} · ${RUN_LABEL[cur.step] || cur.step}`
+                : "";
+        mount.replaceChildren(
+          ...(driving() || done) && pageNotFound() ? [runScreen(pct, label, sub, done)] : [],
+          el(
+            "button",
+            {
+              class: `launch run${done ? " done" : ""}`,
+              "data-rw": "launch",
+              title: "Ouvrir le panneau REWEAR",
+              "aria-label": `${label}, ${pct} %. Ouvrir le panneau REWEAR`,
+              on: {
+                click: () => {
+                  open = true;
+                  start();
+                },
+              },
+            },
+            ring(pct, 32, 3.4),
+            el("span", { class: "lt" }, el("b", { text: label }), sub ? el("small", { text: sub }) : null),
+          ),
+        );
+        if (pos) pos = place(pos.x, pos.y);
+        return;
+      }
       mount.replaceChildren(
         el("button", {
           class: "launch",
@@ -1735,6 +1943,13 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
   setInterval(onNav, 1000);
   // lot : suivi régulier (la fin d'une étape peut venir de REWEAR, ex. « Arrêter »)
   setInterval(async () => {
+    if (ownCloset()) {
+      try {
+        chrome.storage.local.set({ closet: location.pathname });
+      } catch {
+        // extension rechargée
+      }
+    }
     const had = !!runState.run;
     if (driving()) return void driveRun();
     await loadRun();
