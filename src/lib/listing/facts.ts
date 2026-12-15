@@ -38,6 +38,10 @@ export function buildFacts(article: Article, photos: Photo[]): ListingFacts {
     measurements: article.measurements
       .filter((m) => m.label.trim() && m.value.trim())
       .map((m) => ({ label: m.label.trim(), value: m.value.trim() })),
+    sizeGuide:
+      article.sizeGuide && article.sizeGuide.kind !== "aucune" && article.sizeGuide.rows.length
+        ? { kind: article.sizeGuide.kind, sourceName: article.sizeGuide.sourceName, size: article.sizeGuide.size, rows: article.sizeGuide.rows.slice(0, 10) }
+        : null,
     photoCount: ordered.length,
     photos: ordered.map((p, i) => ({ index: i + 1, role: p.role })),
   };
@@ -50,5 +54,5 @@ export function unconfirmedUsed(facts: ListingFacts): FieldKey[] {
 
 /** Empreinte stable des faits (pour savoir si le texte est à jour). */
 export function factsKey(f: ListingFacts): string {
-  return JSON.stringify([f.confirmed, f.visibleUnconfirmed, f.defects, f.noDefectConfirmed, f.measurements, f.photoCount]);
+  return JSON.stringify([f.confirmed, f.visibleUnconfirmed, f.defects, f.noDefectConfirmed, f.measurements, f.sizeGuide ?? null, f.photoCount]);
 }

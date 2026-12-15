@@ -25,10 +25,19 @@ export interface ListingPrefs {
   minMargin: number;
   /** Photo express en série : un article par photo. */
   expressSeries: boolean;
+  /** Description : « vinted » (présentation + mots-clés, taille et mesures, envoi) ou « classique ». */
+  descriptionStyle: "vinted" | "classique";
+  /** L'analyse remplit et valide marque, taille, couleur, état… (modifiables ensuite). */
+  autoConfirm: boolean;
+  /** Avant la rédaction, chercher les mesures du vêtement sur internet (≈ 0,01 à 0,03 $ par article). */
+  searchMeasures: boolean;
 }
 
+/** Phrase de fin proposée par défaut, en bloc automatique. */
+export const DEFAULT_SHIPPING: Snippet = { id: "sn_envoi", name: "Envoi", text: "Envoi rapide et soigné sous 24h", auto: true };
+
 const KEY = "rewear-prefs-v1";
-const DEFAULTS: ListingPrefs = { snippets: [], defaultRayon: null, minMargin: 3, expressSeries: false };
+const DEFAULTS: ListingPrefs = { snippets: [DEFAULT_SHIPPING], defaultRayon: null, minMargin: 3, expressSeries: false, descriptionStyle: "vinted", autoConfirm: true, searchMeasures: true };
 
 function cleanSnippets(v: unknown): Snippet[] {
   if (!Array.isArray(v)) return [];
@@ -57,12 +66,18 @@ function load(): ListingPrefs {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const p = JSON.parse(raw) as Partial<ListingPrefs>;
+      const p = JSON.parse(raw) as Partial<ListingPrefs> & { shippingSeeded?: boolean };
+      const snippets = cleanSnippets(p.snippets);
+      // phrase d'envoi ajoutée une fois aux réglages existants (vous pouvez la modifier ou la retirer ensuite)
+      if (!p.shippingSeeded && !snippets.some((x) => x.id === DEFAULT_SHIPPING.id) && snippets.length < SNIPPET_MAX) snippets.push(DEFAULT_SHIPPING);
       return {
-        snippets: cleanSnippets(p.snippets),
+        snippets,
         defaultRayon: p.defaultRayon === "Femmes" || p.defaultRayon === "Hommes" || p.defaultRayon === "Enfants" ? p.defaultRayon : null,
         minMargin: typeof p.minMargin === "number" && p.minMargin >= 0 && p.minMargin < 1000 ? p.minMargin : DEFAULTS.minMargin,
         expressSeries: p.expressSeries === true,
+        descriptionStyle: p.descriptionStyle === "classique" ? "classique" : "vinted",
+        autoConfirm: p.autoConfirm !== false,
+        searchMeasures: p.searchMeasures !== false,
       };
     }
   } catch {
@@ -82,7 +97,7 @@ export function initPrefs() {
 export function setPrefs(patch: Partial<ListingPrefs>) {
   usePrefs.setState(patch);
   try {
-    localStorage.setItem(KEY, JSON.stringify(usePrefs.getState()));
+    localStorage.setItem(KEY, JSON.stringify({ ...usePrefs.getState(), shippingSeeded: true }));
   } catch {
     // stockage indisponible : réglage gardé pour la session
   }

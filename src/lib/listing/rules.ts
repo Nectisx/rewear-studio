@@ -27,13 +27,26 @@ const CONDITION_PATTERN = /(neuf avec etiquette|neuf sans etiquette|tres bon eta
  * Vérifie qu'un texte d'annonce respecte les règles de fiabilité.
  * Utilisé côté serveur (après la rédaction IA) et côté navigateur (texte modifié à la main).
  */
-export function checkListing(texts: ListingTexts, facts: ListingFacts): RuleViolation[] {
+/**
+ * Texte vérifié sans ce que le vendeur a écrit lui-même : vos blocs (« Envoi rapide et soigné sous 24h »…)
+ * et la ligne de mots-clés ajoutée par le format Vinted.
+ */
+function ownTextRemoved(raw: string, allowed: string[]) {
+  let out = raw;
+  for (const t of allowed) if (t.trim()) out = out.split(t.trim()).join("");
+  return out
+    .split("\n")
+    .filter((l) => !/^\s*(#[\p{L}\d_]+\s*)+$/u.test(l))
+    .join("\n");
+}
+
+export function checkListing(texts: ListingTexts, facts: ListingFacts, opts?: { allowed?: string[] }): RuleViolation[] {
   const out: RuleViolation[] = [];
   const confirmedEtat = normalize(facts.confirmed.etat ?? "");
   const infos = normalize(facts.confirmed.infos ?? "");
 
   (Object.keys(texts) as (keyof ListingTexts)[]).forEach((where) => {
-    const raw = texts[where] ?? "";
+    const raw = ownTextRemoved(texts[where] ?? "", opts?.allowed ?? []);
     const t = normalize(raw);
     const push = (rule: string, message: string) => out.push({ rule, message, where });
 
@@ -76,7 +89,7 @@ export function checkListing(texts: ListingTexts, facts: ListingFacts): RuleViol
         push("matiere", "La matière n'est pas confirmée.");
       }
     }
-    if (!facts.measurements.length && /\d+([.,]\d+)?\s?cm\b/.test(t) && !/\d+([.,]\d+)?\s?cm\b/.test(infos)) {
+    if (!facts.measurements.length && !facts.sizeGuide?.rows.length && /\d+([.,]\d+)?\s?cm\b/.test(t) && !/\d+([.,]\d+)?\s?cm\b/.test(infos)) {
       push("mesures", "Aucune mesure n'a été renseignée.");
     }
     if (!facts.confirmed.etat && CONDITION_PATTERN.test(t)) {

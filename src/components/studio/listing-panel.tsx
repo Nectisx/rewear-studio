@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrefs } from "@/lib/client/prefs";
 import { VintedSection } from "./vinted-section";
 import { SnippetBar } from "./snippets";
 import { DictateButton } from "./dictate-button";
@@ -41,7 +42,9 @@ import {
   isTextBusy,
   pendingRoleSuggestions,
   typeMismatch,
+  measureKey,
   runAnalysis,
+  runMeasure,
   runWriting,
   writeWithRules,
   type ApplyTarget,
@@ -96,6 +99,8 @@ export function ListingPanel({
   const writingBusy =
     article.writing.status === "running" || isTextBusy(article.id, "writing");
   const facts = useMemo(() => buildFacts(article, photos), [article, photos]);
+  const snippets = usePrefs((s) => s.snippets);
+  const snippetTexts = useMemo(() => snippets.map((x) => x.text), [snippets]);
   const text = article.listing[article.listing.length];
   const violations = useMemo(
     () =>
@@ -108,9 +113,10 @@ export function ListingPanel({
               detaillee: "",
             },
             facts,
+            { allowed: snippetTexts },
           )
         : [],
-    [article.listing.title, text, facts],
+    [article.listing.title, text, facts, snippetTexts],
   );
   const pendingRoles = pendingRoleSuggestions(article, photos);
   const seenType = typeMismatch(article);
@@ -988,6 +994,7 @@ function MeasuresSection({ article }: { article: Article }) {
           ))}
         </div>
       </div>
+      <OnlineMeasures article={article} />
     </section>
   );
 }
@@ -1022,3 +1029,69 @@ function DuplicateNotice({ article }: { article: Article }) {
     </p>
   );
 }
+
+/** Mesures trouvées sur internet (fiche du modèle ou guide des tailles de la marque), citées dans l'annonce. */
+function OnlineMeasures({ article }: { article: Article }) {
+  const [busy, setBusy] = useState(false);
+  const caps = useStudio((s) => s.caps);
+  const g = article.sizeGuide ?? null;
+  const key = measureKey(article);
+  const canSearch = !!caps?.analysis.available && !article.demo;
+  const stale = !!g && !!key && g.key !== key;
+  async function search() {
+    setBusy(true);
+    const found = await runMeasure(article.id, { force: true });
+    setBusy(false);
+    if (found) toast.success("Mesures trouvées en ligne", { description: "Relancez la rédaction pour les ajouter à la description." });
+    else toast.message("Aucune mesure fiable trouvée", { description: "Mesurez à plat et ajoutez vos mesures ci-dessus." });
+  }
+  return (
+    <div className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3" data-testid="online-measures">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[13px] font-medium text-white">Mesures trouvées en ligne</p>
+        <Button
+          size="sm"
+          variant="ghost"
+          loading={busy}
+          disabledReason={!canSearch ? "Analyse IA non configurée (clé Anthropic)." : !key ? "Confirmez d'abord la marque, le type et la taille." : null}
+          onClick={() => void search()}
+        >
+          {g && g.kind !== "aucune" ? "Chercher à nouveau" : "Chercher en ligne"}
+        </Button>
+      </div>
+      {!g ? (
+        <p className="mt-1 text-[12px] text-fg-subtle">Fiche du modèle sur le site de la marque, sinon son guide des tailles. Faite seule avant la rédaction (≈ 0,01 à 0,03 $).</p>
+      ) : g.kind === "aucune" ? (
+        <p className="mt-1 text-[12px] text-fg-subtle">{g.sourceName ?? "Rien de fiable trouvé pour cette marque et cette taille."}</p>
+      ) : (
+        <div className="mt-1.5 text-[12.5px]">
+          <p className="text-fg-muted">
+            {g.kind === "produit" ? "Mesures du modèle" : "Guide des tailles"}
+            {g.sourceName ? ` · ${g.sourceName}` : ""}
+            {g.size ? ` · taille ${g.size}` : ""}
+            {g.sourceUrl && (
+              <>
+                {" · "}
+                <a href={g.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                  voir la source
+                </a>
+              </>
+            )}
+            {stale ? " · marque, type ou taille modifiés depuis" : ""}
+          </p>
+          <ul className="mt-1 grid gap-0.5 text-fg">
+            {g.rows.map((r) => (
+              <li key={r.label}>
+                {r.label} : <span className="tabular-nums">{r.value}</span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="mt-1 text-[12px] text-fg-subtle underline-offset-2 hover:underline" onClick={() => updateArticle(article.id, (a) => void (a.sizeGuide = { ...g, kind: "aucune", rows: [], sourceUrl: null, sourceName: "Mesures en ligne écartées pour cet article." }))}>
+            Ne pas utiliser ces mesures
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+

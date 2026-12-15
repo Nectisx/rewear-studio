@@ -10,7 +10,8 @@ import { articlePhotos, assignRole, getArticle, loadCapabilities, updateArticle,
 import { blobToBase64, uid } from "./util";
 import { DEMO_ANALYSIS } from "./demo";
 import { recordUsage } from "./usage";
-import { appendSnippets, autoSnippets } from "./prefs";
+import { appendSnippets, autoSnippets, usePrefs } from "./prefs";
+import { fallbackKeywords, formatVinted, rulesIntro } from "../listing/vinted-format";
 
 const busy = new Set<string>();
 
@@ -63,8 +64,11 @@ function mergeAnalysis(a: Article, r: AnalysisResult, source: "ia" | "exemple", 
       const match = CONDITIONS.find((c) => c.toLowerCase() === value.toLowerCase());
       value = match ?? "";
     }
+    // remplissage automatique : ce que l'analyse lit nettement (et l'état, approximatif) est validé d'office,
+    // vous pouvez tout corriger ensuite ; une lecture « faible » reste une simple proposition
+    const auto = source === "ia" && usePrefs.getState().autoConfirm && (k === "etat" || f?.confidence !== "faible");
     a.fields[k] = value
-      ? { value, status: "suggested", source, evidence: f.evidence ?? undefined, confidence: f.confidence }
+      ? { value, status: auto ? "confirmed" : "suggested", source, evidence: f.evidence ?? undefined, confidence: f.confidence }
       : { value: "", status: "empty" };
   }
   if (a.fields.details.status !== "confirmed") {
@@ -78,7 +82,14 @@ function mergeAnalysis(a: Article, r: AnalysisResult, source: "ia" | "exemple", 
     ...r.defauts
       .filter((d) => d.description.trim() && !known.has(d.description.trim().toLowerCase()))
       // un numéro de photo qui ne correspond à aucune photo envoyée est écarté (sinon « visible sur la photo 7 » pour 5 photos)
-      .map((d) => ({ id: uid("d_"), text: d.description.trim(), photo: d.photo && (source === "exemple" || idByIndex[d.photo]) ? d.photo : null, status: "suggested" as const, source })),
+      .map((d) => ({
+        id: uid("d_"),
+        text: d.description.trim(),
+        photo: d.photo && (source === "exemple" || idByIndex[d.photo]) ? d.photo : null,
+        // un défaut visible est toujours signalé dans l'annonce quand le remplissage est automatique
+        status: source === "ia" && usePrefs.getState().autoConfirm ? ("confirmed" as const) : ("suggested" as const),
+        source,
+      })),
   ];
   if (r.defauts.length) a.noDefectConfirmed = false;
   a.analysis = {
@@ -286,8 +297,9 @@ export async function runWriting(articleId: string, target: ApplyTarget = "all")
     return false;
   }
 
+  const vinted = usePrefs.getState().descriptionStyle === "vinted";
   if (!caps?.writing.available || a.demo) {
-    const texts = composeListing(facts);
+    const texts = vinted ? formatVinted(rulesIntro(facts, composeListing(facts).title), facts, fallbackKeywords(facts)) : composeListing(facts);
     updateArticle(articleId, (d) => {
       applyTexts(d, texts, target, "regles", [], used, factsKey(facts));
       d.writing = { status: "done", at: Date.now(), mode: "regles" };
@@ -298,10 +310,16 @@ export async function runWriting(articleId: string, target: ApplyTarget = "all")
   busy.add(key);
   updateArticle(articleId, (d) => void (d.writing = { status: "running", mode: "ia" }));
   try {
+    // mesures en ligne d'abord (une seule recherche par marque, type et taille)
+    let f = facts;
+    if (vinted && usePrefs.getState().searchMeasures && caps.analysis.available && (await runMeasure(articleId))) {
+      const fresh = getArticle(articleId);
+      if (fresh) f = buildFacts(fresh, articlePhotos(fresh));
+    }
     const res = await fetch("/api/write", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ requestId: uid("r_"), facts }),
+      body: JSON.stringify({ requestId: uid("r_"), facts: f, style: vinted ? "vinted" : "classique" }),
     });
     if (!res.ok) {
       const e = await apiError(res, "Rédaction impossible");
@@ -311,7 +329,7 @@ export async function runWriting(articleId: string, target: ApplyTarget = "all")
     const { result } = (await res.json()) as { result: WriteResult };
     if (result.generator === "ia") recordUsage("writing");
     updateArticle(articleId, (d) => {
-      applyTexts(d, result, target, result.generator, result.warnings, used, factsKey(facts));
+      applyTexts(d, result, target, result.generator, result.warnings, used, factsKey(f));
       d.writing = { status: "done", at: Date.now(), mode: result.generator === "ia" ? "ia" : "regles" };
     });
     return true;
@@ -332,8 +350,71 @@ export function writeWithRules(articleId: string, target: ApplyTarget = "all") {
     updateArticle(articleId, (d) => void (d.writing = { status: "error", error: "Renseignez au moins le type d'article pour rédiger.", retryable: false }));
     return;
   }
+  const texts = usePrefs.getState().descriptionStyle === "vinted" ? formatVinted(rulesIntro(facts, composeListing(facts).title), facts, fallbackKeywords(facts)) : composeListing(facts);
   updateArticle(articleId, (d) => {
-    applyTexts(d, composeListing(facts), target, "regles", [], unconfirmedUsed(facts), factsKey(facts));
+    applyTexts(d, texts, target, "regles", [], unconfirmedUsed(facts), factsKey(facts));
     d.writing = { status: "done", at: Date.now(), mode: "regles" };
   });
+}
+
+// ---------------------------------------------------------------------------
+// 3. Mesures en ligne
+// ---------------------------------------------------------------------------
+
+/** Clé de recherche : une nouvelle recherche n'a lieu que si la marque, le type ou la taille change. */
+export function measureKey(a: Article) {
+  const v = (k: FieldKey) => (a.fields[k].status === "confirmed" ? a.fields[k].value.trim().toLowerCase() : "");
+  return v("marque") && v("type") && v("taille") ? `${v("marque")}|${v("type")}|${v("taille")}` : "";
+}
+
+/**
+ * Cherche les mesures du vêtement en ligne (fiche du modèle, sinon guide des tailles de la marque) et les garde sur
+ * l'article. Renvoie true si de nouvelles mesures ont été trouvées. Marque, type et taille confirmés sont nécessaires.
+ */
+export async function runMeasure(articleId: string, opts?: { force?: boolean }): Promise<boolean> {
+  const a = getArticle(articleId);
+  if (!a || a.demo) return false;
+  const k = measureKey(a);
+  if (!k || (!opts?.force && a.sizeGuide?.key === k)) return false;
+  const busyKey = `measure:${articleId}`;
+  if (busy.has(busyKey)) return false;
+  busy.add(busyKey);
+  const val = (f: FieldKey) => a.fields[f].value.trim();
+  try {
+    const res = await fetch("/api/measure", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: uid("r_"),
+        q: {
+          type: val("type"),
+          marque: val("marque"),
+          taille: val("taille"),
+          couleur: val("couleur") || undefined,
+          coupe: val("coupe") || undefined,
+          rayon: a.vinted?.category?.split(" › ")[0] || undefined,
+          details: val("details").slice(0, 300) || undefined,
+          titre: a.listing.title.slice(0, 120) || undefined,
+        },
+      }),
+    });
+    if (!res.ok) {
+      const e = await apiError(res, "Recherche des mesures impossible");
+      // erreur définitive (clé, recherche web désactivée) : notée pour ne pas réessayer à chaque rédaction
+      if (!e.retryable) updateArticle(articleId, (d) => void (d.sizeGuide = { key: k, kind: "aucune", sourceUrl: null, sourceName: e.message.slice(0, 80), size: null, rows: [], at: Date.now() }));
+      return false;
+    }
+    const { result } = (await res.json()) as { result: { kind: "produit" | "guide" | "aucune"; source_url: string | null; source_name: string | null; size: string | null; rows: { label: string; value: string }[] } };
+    updateArticle(articleId, (d) => {
+      d.sizeGuide =
+        result.kind === "aucune"
+          ? { key: k, kind: "aucune", sourceUrl: null, sourceName: null, size: null, rows: [], at: Date.now() }
+          : { key: k, kind: result.kind, sourceUrl: result.source_url, sourceName: result.source_name, size: result.size, rows: result.rows, at: Date.now() };
+    });
+    return result.kind !== "aucune";
+  } catch {
+    return false;
+  } finally {
+    busy.delete(busyKey);
+  }
 }

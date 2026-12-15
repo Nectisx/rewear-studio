@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrefs } from "./prefs";
 import { create } from "zustand";
 import type { Article, ArticleStatus, Capabilities, FieldKey, FieldValue, Photo, Preset, Scene } from "../types";
 import { loadAll, saveRecords, StorageError, storageInfo, type StorageInfo } from "./db";
@@ -354,7 +355,7 @@ export function reviewChecklist(a: Article, photos: Photo[]): CheckItem[] {
   const sensitiveSuggested = suggested.filter(([k]) => SENSITIVE_FIELDS.includes(k));
   const unconfirmedDefects = a.defects.filter((d) => d.status === "suggested");
   const text = a.listing[a.listing.length];
-  const violations = a.listing.title || text ? checkListing({ title: a.listing.title, courte: "", standard: text, detaillee: "" }, buildFacts(a, photos)) : [];
+  const violations = a.listing.title || text ? checkListing({ title: a.listing.title, courte: "", standard: text, detaillee: "" }, buildFacts(a, photos), { allowed: usePrefs.getState().snippets.map((x) => x.text) }) : [];
 
   const seen = a.analysis.observed?.type?.trim();
   const typeConflict =

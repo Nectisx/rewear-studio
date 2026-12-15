@@ -141,6 +141,8 @@ export interface Article {
   defects: Defect[];
   noDefectConfirmed: boolean;
   measurements: Measurement[];
+  /** Mesures trouvées en ligne (fiche du modèle ou guide des tailles de la marque). */
+  sizeGuide?: SizeGuide | null;
   listing: Listing;
   analysis: AnalysisState;
   writing: TaskState;
@@ -346,6 +348,22 @@ export interface AnalysisResult {
   main_photo?: number | null;
 }
 
+/** Mesures relevées sur internet pour la marque, le modèle et la taille de l'article. */
+export interface SizeGuide {
+  /** Marque, type et taille cherchés : une nouvelle recherche n'a lieu que s'ils changent. */
+  key: string;
+  /** « produit » : mesures du modèle lui-même ; « guide » : guide des tailles de la marque ; « aucune » : rien de fiable trouvé. */
+  kind: "produit" | "guide" | "aucune";
+  sourceUrl: string | null;
+  sourceName: string | null;
+  /** Taille à laquelle correspondent les mesures. */
+  size: string | null;
+  rows: { label: string; value: string }[];
+  at: number;
+}
+
+export type DescriptionStyle = "vinted" | "classique";
+
 export interface ListingFacts {
   confirmed: Partial<Record<FieldKey, string>>;
   /** Propositions visibles non confirmées (type, couleur, coupe, détails). */
@@ -356,6 +374,8 @@ export interface ListingFacts {
   unconfirmedDefects: number;
   noDefectConfirmed: boolean;
   measurements: { label: string; value: string }[];
+  /** Mesures trouvées en ligne, citées comme telles dans l'annonce. */
+  sizeGuide?: { kind: "produit" | "guide"; sourceName: string | null; size: string | null; rows: { label: string; value: string }[] } | null;
   photoCount: number;
   photos: { index: number; role: PhotoRole }[];
 }

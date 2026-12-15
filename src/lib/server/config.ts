@@ -52,6 +52,8 @@ export function getConfig() {
           baseURL: clean(env.ANTHROPIC_BASE_URL),
           analysisModel: clean(env.ANTHROPIC_ANALYSIS_MODEL) ?? "claude-sonnet-5-5",
           writingModel: clean(env.ANTHROPIC_WRITING_MODEL) ?? "claude-haiku-5-5",
+          // recherche des mesures sur internet (recherche web Claude, 0,01 $ par recherche)
+          measureModel: clean(env.ANTHROPIC_MEASURE_MODEL) ?? clean(env.ANTHROPIC_WRITING_MODEL) ?? "claude-haiku-5-5",
         }
       : null,
     photoroom: photoroomKey

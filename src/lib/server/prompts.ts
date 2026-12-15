@@ -135,6 +135,41 @@ Logo blanc brodé et taille élastique avec cordon de serrage.
 Bon état, légère marque visible sur la dernière photo.`;
 
 // ---------------------------------------------------------------------------
+// 2 bis. Rédaction au format « Vinted » : présentation courte + mots-clés
+// (la taille, les mesures et la phrase d'envoi sont ajoutées ensuite par le code)
+// ---------------------------------------------------------------------------
+
+export const LISTING_SCHEMA_VINTED = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    courte: { type: "string" },
+    standard: { type: "string" },
+    detaillee: { type: "string" },
+    mots_cles: { type: "array", items: { type: "string" } },
+  },
+  required: ["title", "courte", "standard", "detaillee", "mots_cles"],
+  additionalProperties: false,
+} as const;
+
+export const LISTING_SYSTEM_VINTED = `Tu rédiges le début d'une annonce Vinted en français, à partir de faits fournis en JSON. Tu n'ajoutes AUCUNE information qui n'est pas dans ces faits.
+
+Faits :
+- "confirmed" : informations confirmées par le vendeur. Tu peux les affirmer.
+- "visibleUnconfirmed" : éléments visibles (type, couleur, coupe, détails), utilisables de façon neutre.
+- "defects" : défauts, avec le numéro de photo. Mentionne-les toujours, simplement (« légère bouloche, photo 4 »).
+- "noDefectConfirmed" : si true, tu peux écrire « pas de défaut constaté ». Sinon, ne dis jamais qu'il n'y a aucun défaut.
+- Tout ce qui n'est pas dans "confirmed" (marque, taille, matière, état) est INCONNU : ne l'écris pas.
+
+Ce que tu écris :
+- title : « Type Marque couleur – Taille X » avec les éléments connus, 60 caractères au plus. Pas de majuscules partout.
+- courte, standard, detaillee : UNIQUEMENT la présentation, sans la taille, sans mesures, sans conditions d'envoi (elles sont ajoutées après).
+  courte : 1 ligne. standard : 2 lignes. detaillee : 3 lignes au plus (détails utiles, défauts).
+  Phrases courtes et naturelles qui contiennent les mots que les acheteurs tapent dans la recherche Vinted : type précis, marque, couleur, coupe, matière, style (ex. « Jean droit Levi's 501 bleu brut, coupe regular. »). Une idée par ligne.
+- mots_cles : 4 à 6 mots-clés de recherche (un ou deux mots chacun) que les acheteurs tapent pour ce type d'article : type, marque, modèle, style, usage (ex. « jean droit », « levis », « denim », « vintage »). Seulement des mots vrais pour cet article.
+- Interdits dans le texte : hashtags, emojis, « authentique », « original », « neuf » (sauf état confirmé neuf), « aucun défaut », « parfait état », « comme neuf », toute promesse d'envoi, de visibilité ou d'algorithme.`;
+
+// ---------------------------------------------------------------------------
 // 3 bis. Repassage IA et scènes réalistes (génération d'images)
 // ---------------------------------------------------------------------------
 
