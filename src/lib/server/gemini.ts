@@ -22,12 +22,24 @@ type GeminiResponse = {
   error?: { code?: number; message?: string; status?: string };
 };
 
+/**
+ * Requête authentifiée par la clé : en-tête x-goog-api-key, puis paramètre ?key= si Google refuse l'en-tête
+ * (certaines clés au nouveau format « AQ. »).
+ */
+export async function geminiFetch(apiKey: string, url: string, init: RequestInit): Promise<Response> {
+  const res = await fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), "x-goog-api-key": apiKey } });
+  if (res.status !== 401) return res;
+  const u = new URL(url);
+  u.searchParams.set("key", apiKey);
+  return fetch(u, { ...init, signal: init.signal ? AbortSignal.timeout(120_000) : undefined });
+}
+
 async function call(apiKey: string, model: string, body: Record<string, unknown>, timeoutMs: number): Promise<GeminiResponse> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
+    res = await geminiFetch(apiKey, `${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -40,7 +52,8 @@ async function call(apiKey: string, model: string, body: Record<string, unknown>
     const msg = j.error?.message ?? "";
     const s = res.status;
     if (s === 400 && /api key not valid|API_KEY_INVALID/i.test(msg)) throw new ProviderError("Clé Gemini refusée. Vérifiez-la dans Réglages › IA et services.", "provider_auth", 502, false);
-    if (s === 401 || s === 403) throw new ProviderError("Clé Gemini refusée ou API non activée pour ce projet Google.", "provider_auth", 502, false);
+    if (s === 401 || s === 403)
+      throw new ProviderError(`Clé Gemini refusée par Google (${msg.slice(0, 120) || s}). Recréez la clé dans Google AI Studio, dans un nouveau projet.`, "provider_auth", 502, false);
     if (s === 404) throw new ProviderError(`Modèle Gemini introuvable (${model}). Vérifiez GEMINI_MODEL.`, "provider_model", 502, false);
     if (s === 429) throw new ProviderError("Quota gratuit Gemini atteint pour le moment. Réessayez dans une minute (ou demain si la limite du jour est atteinte).", "provider_rate", 503, true);
     if (s >= 500) throw new ProviderError("Gemini est surchargé ou indisponible. Réessayez.", "provider_down", 503, true);

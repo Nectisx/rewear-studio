@@ -63,7 +63,7 @@ export function AiSettings() {
           icon={<Sparkles className="size-4" />}
           info={info?.gemini ?? null}
           field="geminiKey"
-          placeholder="AIza…"
+          placeholder="AQ.… ou AIza…"
           uses={[
             "Analyse de toutes les photos d'un article : marque et taille lues sur l'étiquette, couleur, état, défauts.",
             "Mesures cherchées sur Google (fiche du modèle ou guide des tailles), puis rédaction de l'annonce.",

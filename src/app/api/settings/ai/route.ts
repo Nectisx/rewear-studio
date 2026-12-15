@@ -78,7 +78,8 @@ export async function PUT(req: Request) {
       const v = plausibleKey(b[k]);
       if (!v) return bad("Clé invalide : collez-la telle quelle, sans espace.");
       if (k === "anthropicKey" && !v.startsWith("sk-ant-")) return bad("Ce n'est pas une clé Claude (elle commence par « sk-ant- »).");
-      if (k === "geminiKey" && !v.startsWith("AIza")) return bad("Ce n'est pas une clé Gemini (elle commence par « AIza », créée sur aistudio.google.com).");
+      // Google AI Studio crée désormais des clés « AQ. » (nouveau format) ; les anciennes commencent par « AIza »
+      if (k === "geminiKey" && !/^(AIza|AQ\.)/.test(v)) return bad("Ce n'est pas une clé Gemini : elle commence par « AQ. » (ou « AIza » pour les anciennes), créée sur aistudio.google.com.");
       patch[k] = v;
     }
   }
