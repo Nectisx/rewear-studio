@@ -6,6 +6,15 @@ export interface MeasureAnswer {
   rows: { label: string; value: string }[];
 }
 
+/** « Taille de Taille », « Taille de Hanches » (libellés de guides traduits) → « Tour de taille », « Tour de hanches ». */
+function niceLabel(label: string) {
+  const l = label.replace(/\s+/g, " ").trim();
+  const m = /^(?:taille|tour) de (?:la |les )?(.+)$/i.exec(l);
+  if (!m) return l.charAt(0).toUpperCase() + l.slice(1);
+  const part = m[1].toLowerCase().replace(/^cuisses$/, "cuisse").replace(/^poitrines$/, "poitrine");
+  return `Tour de ${part}`;
+}
+
 /** Extrait le premier objet JSON d'un texte (la réponse finale de Claude après ses recherches). */
 export function parseMeasureAnswer(text: string): MeasureAnswer | null {
   const start = text.indexOf("{");
@@ -21,7 +30,7 @@ export function parseMeasureAnswer(text: string): MeasureAnswer | null {
           // une mesure doit contenir un nombre (cm) : le reste est écarté
           // une mesure de vêtement tient sous 150 cm : au-delà, c'est la stature de la personne, écartée
           .filter((r) => r.label && /\d/.test(r.value) && Math.max(...(r.value.match(/\d+(?:[.,]\d+)?/g) ?? ["0"]).map((n) => parseFloat(n.replace(",", ".")))) < 150 && !/stature|hauteur|poids/i.test(r.label))
-          .map((r) => ({ label: r.label, value: /cm\b/i.test(r.value) ? r.value : `${r.value} cm` }))
+          .map((r) => ({ label: niceLabel(r.label), value: /cm\b/i.test(r.value) ? r.value : `${r.value} cm` }))
           .slice(0, 8)
       : [];
     const url = str(o.source_url, 400);

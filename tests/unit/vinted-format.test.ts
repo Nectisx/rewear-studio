@@ -50,5 +50,6 @@ describe("parseMeasureAnswer, valeurs aberrantes", () => {
   it("écarte la stature et le poids", () => {
     const r = parseMeasureAnswer('{"kind":"guide","source_url":null,"source_name":"Levi\'s","size":"32","rows":[{"label":"Tour de taille","value":"81.3 cm"},{"label":"Entrejambe","value":"172.7 - 182.8 cm"},{"label":"Poids","value":"70 kg"}]}');
     expect(r?.rows).toEqual([{ label: "Tour de taille", value: "81.3 cm" }]);
+    expect(parseMeasureAnswer(`{"kind":"guide","rows":[{"label":"Taille de Hanches","value":"97.8 cm"},{"label":"Taille de Cuisses","value":"57"}]}`)?.rows.map((x) => x.label)).toEqual(["Tour de hanches", "Tour de cuisse"]);
   });
 });
