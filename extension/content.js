@@ -656,8 +656,52 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       f.article.taskId
         ? el("div", { class: "warn", "data-rw": "republish-reminder" }, "Republication : l'ancienne annonce doit être supprimée sur Vinted. ", f.article.oldUrl ? el("a", { href: f.article.oldUrl, target: "_blank", rel: "noopener", text: "Ouvrir l'ancienne annonce" }) : "Retrouvez-la dans « Mon dressing ».")
         : null,
-      el("div", { class: "warn", text: "Vérifiez l'annonce, puis cliquez vous-même sur « Ajouter »." }),
+      state.addIn > 0
+        ? el(
+            "div",
+            { class: "card ok", "data-rw": "publish-countdown" },
+            el("strong", { text: `Publication automatique dans ${state.addIn} s` }),
+            el("p", { class: "muted", style: "margin:4px 0 6px", text: "REWEAR clique « Ajouter » pour vous." }),
+            el("button", { class: "b g", "data-rw": "publish-cancel", text: "Attendre, je vérifie d'abord", on: { click: () => ((state.addCancel = true), render()) } }),
+          )
+        : el("div", { class: "warn", text: state.autoPending ? "Publication en cours sur Vinted…" : "Vérifiez l'annonce, puis cliquez vous-même sur « Ajouter »." }),
     );
+  }
+
+  /**
+   * Publication depuis REWEAR (bouton « Publier » de l'app) : une fois le formulaire complet, « Ajouter » est cliqué
+   * après 5 s (annulable). Si une liste obligatoire manque, rien n'est cliqué : vous finissez et publiez vous-même.
+   */
+  async function autoPublish() {
+    state.addCancel = false;
+    const want = (state.filled && state.filled.photos) || 1;
+    await waitFor(() => field.photos() && formPhotos(field.photos()) >= want, 20000);
+    open = true;
+    for (state.addIn = 5; state.addIn > 0; state.addIn--) {
+      render();
+      await sleep(1000);
+      if (state.addCancel) {
+        state.addIn = 0;
+        render();
+        return;
+      }
+    }
+    state.addIn = 0;
+    const btn = document.querySelector('[data-testid="upload-form-save-button"]');
+    if (!btn || btn.disabled) {
+      state.error = "Bouton « Ajouter » introuvable : cliquez-le vous-même.";
+      render();
+      return;
+    }
+    state.autoPending = true;
+    btn.click();
+    render();
+    // Vinted ouvre la nouvelle annonce : REWEAR la note comme publiée (autoConfirm)
+    if (!(await waitFor(() => !/^\/items\/new/.test(location.pathname), 15000))) {
+      state.autoPending = false;
+      state.error = "Vinted n'a pas accepté l'annonce : regardez le message en rouge dans le formulaire, corrigez, puis cliquez « Ajouter ».";
+      render();
+    }
   }
 
   function sellView() {
@@ -2051,6 +2095,8 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
     }
     await waitFor(() => field.title() && field.photos(), 15000);
     await doFill(a);
+    // ouvert par « Publier » dans REWEAR : publication automatique si tout est rempli
+    if (prefs.autoAdd && state.filled && complete(state.filled)) await autoPublish();
   }
   window.addEventListener("hashchange", () => void fromRewear());
 

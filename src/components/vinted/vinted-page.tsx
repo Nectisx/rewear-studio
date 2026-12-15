@@ -99,7 +99,7 @@ async function openFilled(a: Article, photosReady: boolean, create = false) {
     toast.error(e instanceof Error ? e.message : "Action impossible.");
     return;
   }
-  if (sendTab(tab, vintedFillUrl(a.id))) toast.success(`${stockOf(a).ref} : Vinted s'ouvre, le formulaire se remplit.`, { description: "Vérifiez, puis cliquez « Ajouter » : REWEAR le note tout seul." });
+  if (sendTab(tab, vintedFillUrl(a.id))) toast.success(`${stockOf(a).ref} : Vinted s'ouvre et l'annonce se publie.`, { description: "L'extension remplit le formulaire puis clique « Ajouter » après 5 s (annulable). Si un champ obligatoire manque, elle s'arrête et vous finissez." });
   else toast.error("Le navigateur a bloqué l'onglet Vinted.", { description: "Autorisez les fenêtres pour REWEAR, puis cliquez « Ouvrir sur Vinted »." });
 }
 
