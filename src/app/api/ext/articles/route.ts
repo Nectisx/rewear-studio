@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { EXT_API_VERSION, extGuard } from "@/lib/server/ext";
 import { allArticles, getSettings, listings, tasks } from "@/lib/server/vinted/db";
 import { proDescription, proTitle } from "@/lib/vinted/pro";
-import { hintsOf, preparedPhotos } from "@/lib/server/vinted/ext-article";
+import { republishHints, preparedPhotos } from "@/lib/server/vinted/ext-article";
 import { brandSuggestion } from "@/lib/listing/brands";
 
 /** Articles à poster, pour l'extension : textes, prix, rappels à choisir sur Vinted, photos préparées. */
@@ -45,7 +45,7 @@ export async function GET(req: Request) {
         description: proDescription(a),
         price: a.pricing!.askingPrice,
         // choisi par le panneau dans les listes de Vinted (valeurs confirmées seulement), sinon rappelé
-        hints: hintsOf(a),
+        hints: republishHints(a, null),
         photos: keys,
         photosStale: stale,
         issues,
@@ -70,7 +70,7 @@ export async function GET(req: Request) {
           title: p.title || proTitle(a),
           description: proDescription(a),
           price: typeof p.price === "number" ? p.price : a.pricing?.askingPrice ?? 0,
-          hints: hintsOf(a),
+          hints: republishHints(a, null),
           photos: keys,
           photosStale: stale,
           // l'annonce actuelle, à supprimer vous-même sur Vinted avant de remettre l'article

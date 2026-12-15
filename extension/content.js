@@ -407,12 +407,37 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
         choose(hit.li);
         return (await waitFor(() => listInput("category") && listInput("category").value, 1500)) ? "ok" : "open";
       }
+      if (under.length > 1 && prefs.autoAdd) {
+        // publication automatique : la sous-catégorie la plus proche du type (sinon « Autres… », sinon la première)
+        const t = words(h.type || leaf);
+        const best =
+          under.find((x) => words(x.name) === t) ||
+          under.find((x) => t && (words(x.name).includes(t) || t.includes(words(x.name)))) ||
+          under.find((x) => /^autres?\b/i.test(x.name)) ||
+          under[0];
+        choose(best.li);
+        return (await waitFor(() => listInput("category") && listInput("category").value, 1500)) ? "ok" : "open";
+      }
       if (under.length > 1) {
         // plusieurs sous-catégories possibles : seules celles de la fiche restent visibles, encadrées ; vous choisissez
         for (const x of all) if (!under.includes(x)) x.li.style.display = "none";
         for (const x of under) x.li.style.outline = "2px solid #0b6b58";
         under[0].li.scrollIntoView({ block: "nearest" });
         return "open";
+      }
+    }
+    // publication automatique : chemin de la fiche introuvable tel quel, on prend le résultat de recherche du même rayon
+    if (prefs.autoAdd && search && h.type) {
+      typeSearch(search, h.type);
+      await waitFor(() => lines().some((x) => x.leaf), 5000);
+      await sleep(300);
+      const rayon = words(parts[0] || "");
+      const t = words(h.type);
+      const leaves = lines().filter((x) => x.leaf && (!rayon || x.path.startsWith(rayon)));
+      const best = leaves.find((x) => words(x.name) === t) || leaves.find((x) => words(x.name).includes(t) || t.includes(words(x.name))) || null;
+      if (best) {
+        choose(best.li);
+        return (await waitFor(() => listInput("category") && listInput("category").value, 1500)) ? "ok" : "open";
       }
     }
     return "open";
@@ -514,6 +539,23 @@ table.d{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}table.
       if (photos < 0) {
         photos = 0;
         missing.push("photos (téléchargement depuis REWEAR impossible)");
+      }
+    }
+    // Vinted réécrit parfois le formulaire après le choix de la catégorie ou le dépôt des photos (champ vidé,
+    // description qui n'apparaît qu'ensuite) : titre, description et prix sont vérifiés et réécrits à la fin
+    if (writes) {
+      await sleep(600);
+      for (const [get, value, label] of [
+        [field.title, article.title, "titre"],
+        [field.description, article.description, "description"],
+        [field.price, priceText(article.price), "prix"],
+      ]) {
+        const node = get();
+        if (!node || !value) continue;
+        if (node.value.trim() !== String(value).trim()) setValue(node, value);
+        if (!done.includes(label)) done.push(label);
+        const i = missing.indexOf(label);
+        if (i >= 0) missing.splice(i, 1);
       }
     }
     // lot REWEAR : la fin est notée par le lot lui-même, pas par « C'est publié »

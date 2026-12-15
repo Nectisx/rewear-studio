@@ -7,6 +7,7 @@ import { ArrowLeft, Check, CheckCheck, Download, FlaskConical, Images, Layers, L
 import { toast } from "sonner";
 import { useStudio, photoNeedsSegmentation, reviewChecklist, getArticle, missingReasons } from "@/lib/client/store";
 import { useVinted } from "@/lib/client/vinted";
+import { usePrefs } from "@/lib/client/prefs";
 import { useShellCrumbs } from "../shell/app-shell";
 import { ArticlePager, useArticleNav } from "./article-nav";
 import { ensureShots, generateAll, photosToValidate, validatePhotos } from "@/lib/client/actions";
@@ -69,6 +70,9 @@ function initialStep(id: string): Step {
   return "photos";
 }
 
+/** Articles déjà préparés automatiquement pendant cette session (pas de seconde analyse à chaque visite). */
+const autoStarted = new Set<string>();
+
 function StudioView({ id }: { id: string }) {
   const caps = useStudio((s) => s.caps);
   const importing = useStudio((s) => s.importing[id]);
@@ -107,6 +111,18 @@ function StudioView({ id }: { id: string }) {
   useEffect(() => {
     void ensureShots(id);
   }, [id]);
+  // préparation automatique : dès que les photos sont importées, l'analyse lit marque, taille, logo et étiquette,
+  // les mesures sont cherchées en ligne et l'annonce est rédigée, sans clic (une seule fois par article)
+  const autoPrepare = usePrefs((s) => s.autoConfirm);
+  const photoCount = photos.length;
+  const analysisIdle = article?.analysis.status === "idle";
+  useEffect(() => {
+    if (!autoPrepare || !analysisIdle || importing || !photoCount || article?.demo || !caps?.analysis.available || autoStarted.has(id)) return;
+    autoStarted.add(id);
+    // détourage compris seulement s'il est gratuit (modèle local) ; un service payant reste à lancer vous-même
+    void generateAll(id, { photos: caps.retouch.available && !caps.retouch.paid, text: true });
+    toast.message("Préparation automatique lancée", { description: "Analyse des photos, mesures en ligne, puis rédaction de l'annonce." });
+  }, [autoPrepare, analysisIdle, importing, photoCount, caps, id, article?.demo]);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const inputs = useRef<PhotoInputsHandle>(null);

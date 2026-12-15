@@ -11,7 +11,7 @@ import { mergeRepublishHints } from "@/lib/vinted/republish-hints";
 const conf = (f: { status: string; value: string }) => (f.status === "confirmed" ? f.value.trim() : "");
 
 /** Ce qui se choisit dans les listes de Vinted : le panneau le choisit (mode remplissage) ou le rappelle avec un bouton « Copier ». */
-export function hintsOf(a: Article) {
+function hintsOf(a: Article) {
   const own = a.vinted?.category ?? null;
   return {
     // chemin complet tel qu'il apparaît dans le menu de Vinted (Hommes › Vêtements › Shorts › Shorts en jean)
