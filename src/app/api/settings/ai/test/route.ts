@@ -17,6 +17,21 @@ export async function POST(req: Request) {
     if (!cfg.cloudflare) return Response.json({ ok: false, message: "Aucun compte Cloudflare enregistré." });
     return Response.json(await cfCheck(cfg.cloudflare));
   }
+  if (new URL(req.url).searchParams.get("service") === "gemini") {
+    if (!cfg.gemini) return Response.json({ ok: false, message: "Aucune clé Gemini enregistrée." });
+    try {
+      // liste des modèles : gratuit, rien n'est généré
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", { headers: { "x-goog-api-key": cfg.gemini.apiKey }, signal: AbortSignal.timeout(15_000), cache: "no-store" });
+      if (res.status === 400 || res.status === 401 || res.status === 403) return Response.json({ ok: false, message: "Clé refusée par Google (invalide, ou API Gemini non activée)." });
+      if (!res.ok) return Response.json({ ok: false, message: `Google répond ${res.status}. Réessayez dans un instant.` });
+      const j = (await res.json().catch(() => null)) as { models?: { name: string }[] } | null;
+      const ids = (j?.models ?? []).map((m) => m.name.replace(/^models\//, ""));
+      const has = !ids.length || ids.includes(cfg.gemini.model);
+      return Response.json({ ok: true, message: has ? `Clé valide : ${cfg.gemini.model} est prêt (gratuit).` : `Clé valide, mais le modèle ${cfg.gemini.model} est introuvable.` });
+    } catch {
+      return Response.json({ ok: false, message: "Google injoignable depuis ce PC (connexion Internet ?)." });
+    }
+  }
   if (!cfg.anthropic) return Response.json({ ok: false, message: "Aucune clé Claude enregistrée." });
   const base = (cfg.anthropic.baseURL ?? "https://api.anthropic.com").replace(/\/$/, "");
   try {

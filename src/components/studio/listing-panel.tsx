@@ -1053,14 +1053,14 @@ function OnlineMeasures({ article }: { article: Article }) {
           size="sm"
           variant="ghost"
           loading={busy}
-          disabledReason={!canSearch ? "Analyse IA non configurée (clé Anthropic)." : !key ? "Confirmez d'abord la marque, le type et la taille." : null}
+          disabledReason={!canSearch ? "Analyse IA non configurée (clé Gemini gratuite ou Claude)." : !key ? "Confirmez d'abord la marque, le type et la taille." : null}
           onClick={() => void search()}
         >
           {g && g.kind !== "aucune" ? "Chercher à nouveau" : "Chercher en ligne"}
         </Button>
       </div>
       {!g ? (
-        <p className="mt-1 text-[12px] text-fg-subtle">Fiche du modèle sur le site de la marque, sinon son guide des tailles. Faite seule avant la rédaction (≈ 0,01 à 0,03 $).</p>
+        <p className="mt-1 text-[12px] text-fg-subtle">Fiche du modèle sur le site de la marque, sinon son guide des tailles. Faite seule avant la rédaction{caps?.analysis.provider?.startsWith("Gemini") ? ", gratuite avec Gemini" : " (≈ 0,01 à 0,03 $ avec Claude)"}.</p>
       ) : g.kind === "aucune" ? (
         <p className="mt-1 text-[12px] text-fg-subtle">{g.sourceName ?? "Rien de fiable trouvé pour cette marque et cette taille."}</p>
       ) : (

@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { getConfig, missingVariables } from "@/lib/server/config";
+import { aiFor } from "@/lib/server/ai";
 import { hasAccess } from "@/lib/server/http";
 import { MAX_PHOTOS_PER_ARTICLE } from "@/lib/constants";
 import type { Capabilities } from "@/lib/types";
@@ -7,12 +8,13 @@ import type { Capabilities } from "@/lib/types";
 export async function GET(req: Request) {
   await connection(); // toujours évalué à la requête : la configuration peut changer sans rebuild
   const cfg = getConfig();
-  const analysis = !!cfg.anthropic;
+  const ai = aiFor(cfg);
+  const analysis = !!ai;
   const retouch = !!cfg.retouchProvider;
   const caps: Capabilities = {
     mode: analysis && retouch ? "complet" : analysis || retouch ? "partiel" : "demo",
-    analysis: { available: analysis, provider: analysis ? "Claude (Anthropic)" : null, model: cfg.anthropic?.analysisModel ?? null },
-    writing: { available: analysis, provider: analysis ? "Claude (Anthropic)" : null, model: cfg.anthropic?.writingModel ?? null },
+    analysis: { available: analysis, provider: ai?.name ?? null, model: ai?.analysisModel ?? null },
+    writing: { available: analysis, provider: ai?.name ?? null, model: ai?.writingModel ?? null },
     retouch: {
       available: retouch,
       provider: cfg.retouchProvider,

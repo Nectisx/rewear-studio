@@ -43,12 +43,12 @@ function AutoFillCard() {
       <h2 className="font-display text-[17px] font-semibold text-white">Remplissage automatique</h2>
       <p className="mt-1 text-[13px] text-fg-muted">
         {ai
-          ? "L'IA (Claude) regarde toutes les photos d'un article ensemble, lit l'étiquette et le logo, puis remplit la fiche."
-          : "Ajoutez votre clé Anthropic dans Réglages › IA et services pour activer l'analyse des photos et la recherche des mesures."}
+          ? `L'IA (${caps?.analysis.provider ?? "IA"}) regarde toutes les photos d'un article ensemble, lit l'étiquette et le logo, puis remplit la fiche.`
+          : "Ajoutez une clé Gemini (gratuite, sur aistudio.google.com) dans Réglages › IA et services pour activer l'analyse des photos et la recherche des mesures."}
       </p>
       <div className="mt-3 grid gap-1">
         {row("pf-auto", p.autoConfirm, (v) => setPrefs({ autoConfirm: v }), "Remplir et valider la fiche avec l'analyse", "Marque, taille, couleur, matière, état approximatif et défauts visibles. Une lecture incertaine reste une proposition. Tout reste modifiable.")}
-        {row("pf-measure", p.searchMeasures, (v) => setPrefs({ searchMeasures: v }), "Chercher les mesures sur internet", "Fiche du modèle sur le site de la marque, sinon son guide des tailles, à la taille de l'article. Environ 0,01 à 0,03 $ par article, une seule fois.")}
+        {row("pf-measure", p.searchMeasures, (v) => setPrefs({ searchMeasures: v }), "Chercher les mesures sur internet", `Fiche du modèle sur le site de la marque, sinon son guide des tailles, à la taille de l'article. Une seule recherche par article${caps?.analysis.provider?.startsWith("Gemini") ? ", gratuite avec Gemini" : ", environ 0,01 à 0,03 $ avec Claude"}.`)}
         {row("pf-style", p.descriptionStyle === "vinted", (v) => setPrefs({ descriptionStyle: v ? "vinted" : "classique" }), "Description au format Vinted", "Présentation courte avec les mots-clés recherchés, puis la taille et les mesures, puis votre phrase d'envoi.")}
         {row(
           "pf-ship",

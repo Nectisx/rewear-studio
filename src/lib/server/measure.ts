@@ -14,7 +14,7 @@ export interface MeasureQuery {
   titre?: string;
 }
 
-const MEASURE_SYSTEM = `Tu aides un vendeur Vinted à donner les mesures d'un vêtement d'occasion. Tu cherches sur internet, de préférence sur le site officiel de la marque.
+export const MEASURE_SYSTEM = `Tu aides un vendeur Vinted à donner les mesures d'un vêtement d'occasion. Tu cherches sur internet, de préférence sur le site officiel de la marque.
 
 Ordre de recherche :
 1. La fiche du modèle exact (même marque, même type, mêmes détails), avec ses mesures pour la taille indiquée. kind = « produit ».
@@ -37,20 +37,8 @@ Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
  */
 export async function searchMeasures(opts: { apiKey: string; baseURL?: string; model: string; q: MeasureQuery }): Promise<{ answer: MeasureAnswer; searches: number }> {
   const client = new Anthropic({ apiKey: opts.apiKey, baseURL: opts.baseURL, timeout: 120_000, maxRetries: 1 });
-  const q = opts.q;
-  const ask = [
-    `Vêtement : ${q.type}`,
-    `Marque : ${q.marque}`,
-    `Taille indiquée sur l'étiquette : ${q.taille}`,
-    q.rayon ? `Rayon : ${q.rayon}` : "",
-    q.couleur ? `Couleur : ${q.couleur}` : "",
-    q.coupe ? `Coupe : ${q.coupe}` : "",
-    q.details ? `Détails visibles : ${q.details}` : "",
-    q.titre ? `Titre prévu : ${q.titre}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-  const messages: Anthropic.Messages.MessageParam[] = [{ role: "user", content: `${ask}\n\nTrouve les mesures de ce vêtement pour cette taille.` }];
+  const ask = measureAsk(opts.q);
+  const messages: Anthropic.Messages.MessageParam[] = [{ role: "user", content: ask }];
   const tools: Anthropic.Messages.ToolUnion[] = [
     { type: "web_search_20250305", name: "web_search", max_uses: 3 },
     { type: "web_fetch_20250910", name: "web_fetch", max_uses: 2 },
@@ -87,4 +75,21 @@ export async function searchMeasures(opts: { apiKey: string; baseURL?: string; m
     }
     throw new ProviderError("Recherche des mesures impossible.", "provider_unknown", 502, true);
   }
+}
+
+/** La demande envoyée à l'IA, la même pour Claude et Gemini. */
+export function measureAsk(q: MeasureQuery) {
+  const lines = [
+    `Vêtement : ${q.type}`,
+    `Marque : ${q.marque}`,
+    `Taille indiquée sur l'étiquette : ${q.taille}`,
+    q.rayon ? `Rayon : ${q.rayon}` : "",
+    q.couleur ? `Couleur : ${q.couleur}` : "",
+    q.coupe ? `Coupe : ${q.coupe}` : "",
+    q.details ? `Détails visibles : ${q.details}` : "",
+    q.titre ? `Titre prévu : ${q.titre}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return `${lines}\n\nTrouve les mesures de ce vêtement pour cette taille.`;
 }

@@ -11,6 +11,8 @@ import { randomBytes } from "node:crypto";
 
 export interface Secrets {
   anthropicKey?: string;
+  /** Google AI Studio (Gemini), gratuit. */
+  geminiKey?: string;
   falKey?: string;
   /** Cloudflare Workers AI (repassage gratuit) : identifiant de compte et jeton d'API « Workers AI ». */
   cfAccountId?: string;

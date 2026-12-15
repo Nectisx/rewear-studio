@@ -18,6 +18,15 @@ function info(): AiSettingsInfo {
       writingModel: cfg.anthropic?.writingModel ?? null,
       savedInApp: !!saved.anthropicKey,
     },
+    gemini: {
+      configured: !!cfg.gemini,
+      source: cfg.keySource.gemini,
+      masked: maskKey(cfg.gemini?.apiKey),
+      model: cfg.gemini?.model ?? null,
+      savedInApp: !!saved.geminiKey,
+      // Gemini sert quand aucune clé Claude n'est enregistrée
+      active: !!cfg.gemini && !cfg.anthropic,
+    },
     fal: {
       configured: !!cfg.fal,
       source: cfg.keySource.fal,
@@ -55,20 +64,21 @@ export async function PUT(req: Request) {
   await connection();
   const { blocked } = storeGuard(req, { localOnly: true });
   if (blocked) return blocked;
-  let b: { anthropicKey?: string | null; falKey?: string | null; cloudflare?: { accountId?: string; token?: string } | null };
+  let b: { anthropicKey?: string | null; geminiKey?: string | null; falKey?: string | null; cloudflare?: { accountId?: string; token?: string } | null };
   try {
     b = (await req.json()) as typeof b;
   } catch {
     return bad("Requête illisible.");
   }
-  const patch: { anthropicKey?: string | undefined; falKey?: string | undefined } = {};
-  for (const k of ["anthropicKey", "falKey"] as const) {
+  const patch: { anthropicKey?: string | undefined; geminiKey?: string | undefined; falKey?: string | undefined } = {};
+  for (const k of ["anthropicKey", "geminiKey", "falKey"] as const) {
     if (!(k in b)) continue;
     if (b[k] === null) patch[k] = undefined;
     else {
       const v = plausibleKey(b[k]);
       if (!v) return bad("Clé invalide : collez-la telle quelle, sans espace.");
       if (k === "anthropicKey" && !v.startsWith("sk-ant-")) return bad("Ce n'est pas une clé Claude (elle commence par « sk-ant- »).");
+      if (k === "geminiKey" && !v.startsWith("AIza")) return bad("Ce n'est pas une clé Gemini (elle commence par « AIza », créée sur aistudio.google.com).");
       patch[k] = v;
     }
   }
@@ -90,7 +100,7 @@ export async function PUT(req: Request) {
       delete next.cfAccountId;
       delete next.cfToken;
     } else if (cf) Object.assign(next, cf);
-    for (const [k, v] of Object.entries(patch) as ["anthropicKey" | "falKey", string | undefined][]) {
+    for (const [k, v] of Object.entries(patch) as ["anthropicKey" | "geminiKey" | "falKey", string | undefined][]) {
       if (v === undefined) delete next[k];
       else next[k] = v;
     }

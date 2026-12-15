@@ -17,6 +17,7 @@ export function getConfig() {
   // une clé saisie dans l'app (Réglages › IA) passe avant celle de .env.local
   const saved = readSecrets();
   const anthropicKey = clean(saved.anthropicKey) ?? clean(env.ANTHROPIC_API_KEY);
+  const geminiKey = clean(saved.geminiKey) ?? clean(env.GEMINI_API_KEY);
   const photoroomKey = clean(env.PHOTOROOM_API_KEY);
   const falKey = clean(saved.falKey) ?? clean(env.FAL_KEY);
   // Cloudflare : les deux valeurs viennent ensemble, de l'app ou de .env.local
@@ -25,6 +26,7 @@ export function getConfig() {
   const cfToken = cfApp ? clean(saved.cfToken) : clean(env.CLOUDFLARE_API_TOKEN);
   const keySource = {
     anthropic: clean(saved.anthropicKey) ? ("app" as const) : clean(env.ANTHROPIC_API_KEY) ? ("env" as const) : null,
+    gemini: clean(saved.geminiKey) ? ("app" as const) : clean(env.GEMINI_API_KEY) ? ("env" as const) : null,
     fal: clean(saved.falKey) ? ("app" as const) : clean(env.FAL_KEY) ? ("env" as const) : null,
     cloudflare: cfApp ? ("app" as const) : cfAccountId && cfToken ? ("env" as const) : null,
   };
@@ -56,6 +58,8 @@ export function getConfig() {
           measureModel: clean(env.ANTHROPIC_MEASURE_MODEL) ?? clean(env.ANTHROPIC_WRITING_MODEL) ?? "claude-haiku-5-5",
         }
       : null,
+    // Gemini (Google AI Studio) : gratuit, utilisé quand aucune clé Claude n'est enregistrée
+    gemini: geminiKey ? { apiKey: geminiKey, model: clean(env.GEMINI_MODEL) ?? "gemini-2.5-flash" } : null,
     photoroom: photoroomKey
       ? {
           apiKey: photoroomKey,
@@ -101,7 +105,7 @@ export type AppConfig = ReturnType<typeof getConfig>;
 
 export function missingVariables(cfg: AppConfig): string[] {
   const missing: string[] = [];
-  if (!cfg.anthropic) missing.push("ANTHROPIC_API_KEY");
+  if (!cfg.anthropic && !cfg.gemini) missing.push("ANTHROPIC_API_KEY ou GEMINI_API_KEY");
   if (!cfg.retouchProvider) missing.push("modèle local (npm run model), PHOTOROOM_API_KEY ou FAL_KEY");
   return missing;
 }

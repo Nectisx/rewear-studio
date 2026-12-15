@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getConfig } from "@/lib/server/config";
 import { apiError, claimRequest, errorResponse, guard, releaseRequest, withSlot } from "@/lib/server/http";
-import { claudeJSON } from "@/lib/server/anthropic";
+import { aiFor } from "@/lib/server/ai";
 import { LISTING_SCHEMA, LISTING_SCHEMA_VINTED, LISTING_SYSTEM, LISTING_SYSTEM_VINTED } from "@/lib/server/prompts";
 import { fallbackKeywords, formatVinted, rulesIntro } from "@/lib/listing/vinted-format";
 import { checkListing, tidyText } from "@/lib/listing/rules";
@@ -41,7 +41,8 @@ const Body = z.object({
 
 export async function POST(req: Request) {
   const cfg = getConfig();
-  if (!cfg.anthropic) {
+  const ai = aiFor(cfg);
+  if (!ai) {
     return apiError("not_configured", missingKey("claude", "Rédaction IA"), 503);
   }
   const blocked = guard(req, { bucket: "write", perMinute: cfg.limits.writePerMinute, maxBytes: 64_000 });
@@ -57,15 +58,12 @@ export async function POST(req: Request) {
   if (!claimRequest(body.requestId)) return apiError("duplicate", "Rédaction déjà en cours.", 409);
 
   try {
-    const anthropic = cfg.anthropic;
     const vinted = body.style !== "classique";
     let keywords: string[] = [];
     const ask = (extra?: string) =>
       withSlot("write", cfg.limits.writeConcurrency, () =>
-        claudeJSON<ListingTexts & { mots_cles?: string[] }>({
-          apiKey: anthropic.apiKey,
-          baseURL: anthropic.baseURL,
-          model: anthropic.writingModel,
+        ai.json<ListingTexts & { mots_cles?: string[] }>({
+          kind: "writing",
           system: vinted ? LISTING_SYSTEM_VINTED : LISTING_SYSTEM,
           content: [
             {
@@ -122,7 +120,7 @@ export async function POST(req: Request) {
     // format Vinted : présentation + mots-clés, puis taille et mesures (assemblés ici, jamais par l'IA)
     if (vinted) texts = formatVinted(texts, facts, keywords.length ? keywords : fallbackKeywords(facts));
     const result: WriteResult = { ...texts, generator, warnings };
-    return Response.json({ result, model: anthropic.writingModel });
+    return Response.json({ result, model: ai.writingModel });
   } catch (e) {
     return errorResponse(e);
   } finally {

@@ -4,7 +4,7 @@
  */
 const KEYS_PLACE = "Réglages › IA et services";
 
-const SERVICE = { claude: "Claude", fal: "fal.ai" } as const;
+const SERVICE = { claude: "Gemini (gratuite) ou Claude", fal: "fal.ai" } as const;
 
 /** Ex. « Repassage IA indisponible : ajoutez une clé fal.ai dans Réglages › IA et services. » */
 /** Repassage IA : la voie gratuite (Cloudflare) est proposée en premier. */

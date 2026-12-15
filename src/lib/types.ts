@@ -296,6 +296,7 @@ export interface Photo {
 export interface AiSettingsInfo {
   anthropic: { configured: boolean; source: "app" | "env" | null; masked: string | null; analysisModel: string | null; writingModel: string | null; savedInApp: boolean };
   fal: { configured: boolean; source: "app" | "env" | null; masked: string | null; editModel: string | null; savedInApp: boolean };
+  gemini: { configured: boolean; source: "app" | "env" | null; masked: string | null; model: string | null; savedInApp: boolean; active: boolean };
   cloudflare: { configured: boolean; source: "app" | "env" | null; masked: string | null; account: string | null; editModel: string | null; savedInApp: boolean; active: boolean };
   local: { model: string; license: string } | null;
   retouchProvider: "local" | "photoroom" | "fal" | null;

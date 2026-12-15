@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getConfig } from "@/lib/server/config";
 import { apiError, claimRequest, errorResponse, guard, releaseRequest, withSlot } from "@/lib/server/http";
-import { searchMeasures } from "@/lib/server/measure";
+import { aiFor } from "@/lib/server/ai";
 import { missingKey } from "@/lib/keys-help";
 
 export const maxDuration = 180;
@@ -15,7 +15,8 @@ const Body = z.object({
 /** Mesures du vêtement trouvées en ligne (fiche du modèle, sinon guide des tailles de la marque). */
 export async function POST(req: Request) {
   const cfg = getConfig();
-  if (!cfg.anthropic) return apiError("not_configured", missingKey("claude", "Recherche des mesures"), 503);
+  const ai = aiFor(cfg);
+  if (!ai) return apiError("not_configured", missingKey("claude", "Recherche des mesures"), 503);
   const blocked = guard(req, { bucket: "measure", perMinute: cfg.limits.analyzePerMinute, maxBytes: 8_000 });
   if (blocked) return blocked;
   let body: z.infer<typeof Body>;
@@ -26,9 +27,8 @@ export async function POST(req: Request) {
   }
   if (!claimRequest(body.requestId)) return apiError("duplicate", "Recherche déjà en cours.", 409);
   try {
-    const a = cfg.anthropic;
-    const r = await withSlot("measure", 2, () => searchMeasures({ apiKey: a.apiKey, baseURL: a.baseURL, model: a.measureModel, q: body.q }));
-    return Response.json({ result: r.answer, searches: r.searches, model: a.measureModel });
+    const r = await withSlot("measure", 2, () => ai.measure(body.q));
+    return Response.json({ result: r.answer, searches: r.searches, provider: ai.name });
   } catch (e) {
     return errorResponse(e);
   } finally {

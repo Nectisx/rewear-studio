@@ -59,6 +59,22 @@ export function AiSettings() {
       )}
       <div className="grid gap-4 xl:grid-cols-2">
         <KeyPanel
+          title="Gemini (Google) · gratuit"
+          icon={<Sparkles className="size-4" />}
+          info={info?.gemini ?? null}
+          field="geminiKey"
+          placeholder="AIza…"
+          uses={[
+            "Analyse de toutes les photos d'un article : marque et taille lues sur l'étiquette, couleur, état, défauts.",
+            "Mesures cherchées sur Google (fiche du modèle ou guide des tailles), puis rédaction de l'annonce.",
+            "Clé gratuite sur aistudio.google.com › Get API key. Utilisée quand aucune clé Claude n'est enregistrée.",
+          ]}
+          cost="Gratuit, avec des limites par minute et par jour. En version gratuite, Google peut utiliser les photos envoyées pour améliorer ses produits."
+          models={info?.gemini.configured ? `Modèle : ${info.gemini.model}${info.gemini.active ? " · utilisé" : " · en réserve (Claude est prioritaire)"}` : null}
+          testable
+          onSave={save}
+        />
+        <KeyPanel
           title="Claude (Anthropic)"
           icon={<Sparkles className="size-4" />}
           info={info?.anthropic ?? null}
@@ -131,8 +147,8 @@ function KeyPanel({
 }: {
   title: string;
   icon: React.ReactNode;
-  info: AiSettingsInfo["anthropic"] | AiSettingsInfo["fal"] | null;
-  field: "anthropicKey" | "falKey";
+  info: AiSettingsInfo["anthropic"] | AiSettingsInfo["gemini"] | AiSettingsInfo["fal"] | null;
+  field: "anthropicKey" | "geminiKey" | "falKey";
   placeholder: string;
   uses: string[];
   cost: string;
@@ -212,7 +228,7 @@ function KeyPanel({
             onClick={async () => {
               setTesting(true);
               try {
-                const res = await fetch("/api/settings/ai/test", { method: "POST" });
+                const res = await fetch(field === "geminiKey" ? "/api/settings/ai/test?service=gemini" : "/api/settings/ai/test", { method: "POST" });
                 setResult((await res.json()) as { ok: boolean; message: string });
               } catch {
                 setResult({ ok: false, message: "Test impossible." });

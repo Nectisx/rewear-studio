@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type Anthropic from "@anthropic-ai/sdk";
 import { getConfig } from "@/lib/server/config";
 import { apiError, claimRequest, errorResponse, guard, releaseRequest, sniffImage, withSlot, ProviderError } from "@/lib/server/http";
-import { claudeJSON } from "@/lib/server/anthropic";
+import { aiFor } from "@/lib/server/ai";
+import type { AiPart } from "@/lib/server/gemini";
 import { ANALYSIS_SCHEMA, ANALYSIS_SYSTEM } from "@/lib/server/prompts";
 import { ROLE_LABELS } from "@/lib/constants";
 import type { AnalysisResult, PhotoRole } from "@/lib/types";
@@ -29,7 +29,8 @@ const Body = z.object({
 
 export async function POST(req: Request) {
   const cfg = getConfig();
-  if (!cfg.anthropic) {
+  const ai = aiFor(cfg);
+  if (!ai) {
     return apiError("not_configured", missingKey("claude", "Analyse IA"), 503);
   }
   const blocked = guard(req, { bucket: "analyze", perMinute: cfg.limits.analyzePerMinute, maxBytes: MAX_BYTES });
@@ -51,11 +52,10 @@ export async function POST(req: Request) {
 
   if (!claimRequest(body.requestId)) return apiError("duplicate", "Analyse déjà en cours pour cet article.", 409);
   try {
-    const anthropic = cfg.anthropic;
-    const content: Anthropic.Messages.ContentBlockParam[] = [];
+    const content: AiPart[] = [];
     for (const p of body.photos) {
       content.push({ type: "text", text: `Photo ${p.index} (rôle indiqué par le vendeur, à vérifier : ${ROLE_LABELS[p.role as PhotoRole]})` });
-      content.push({ type: "image", source: { type: "base64", media_type: p.mediaType, data: p.data } });
+      content.push({ type: "image", mediaType: p.mediaType, data: p.data });
     }
     content.push({
       type: "text",
@@ -63,10 +63,8 @@ export async function POST(req: Request) {
     });
 
     const result = await withSlot("analyze", cfg.limits.analyzeConcurrency, () =>
-      claudeJSON<AnalysisResult>({
-        apiKey: anthropic.apiKey,
-        baseURL: anthropic.baseURL,
-        model: anthropic.analysisModel,
+      ai.json<AnalysisResult>({
+        kind: "analysis",
         system: ANALYSIS_SYSTEM,
         content,
         schema: ANALYSIS_SCHEMA as unknown as Record<string, unknown>,
@@ -76,7 +74,7 @@ export async function POST(req: Request) {
     if (!result || typeof result !== "object" || !("type" in result)) {
       throw new ProviderError("Réponse d'analyse inattendue.", "provider_format", 502, true);
     }
-    return Response.json({ result, model: anthropic.analysisModel });
+    return Response.json({ result, model: ai.analysisModel });
   } catch (e) {
     return errorResponse(e);
   } finally {
