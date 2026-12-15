@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { ArrowRight, ChevronRight, CircleAlert, FlaskConical, HandCoins, Images, Lightbulb, Link2, ListChecks, ListTodo, MessageCircle, Plus, PlusCircle, Send, Truck, Upload } from "lucide-react";
+import { ArrowRight, ChevronRight, CircleAlert, FlaskConical, HandCoins, Images, Lightbulb, Link2, ListChecks, ListTodo, MessageCircle, Plus, PlusCircle, RefreshCw, Send, Truck, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useStudio } from "@/lib/client/store";
@@ -123,10 +123,24 @@ export function Dashboard() {
     if (counts.brouillon) out.push({ id: "brouillons", icon: Images, tone: "action", title: `${counts.brouillon} ${plural(counts.brouillon, "brouillon")} à préparer`, detail: "Retouche des photos et rédaction en une fois, avec le traitement par lot.", href: "#lot", cta: "Préparer" });
     if (counts.pret) out.push({ id: "publier", icon: Send, tone: "info", title: `${counts.pret} ${plural(counts.pret, "article")} ${plural(counts.pret, "prêt")} à publier`, href: PAGES["vinted-poster"].href, cta: "Publier" });
     if (storage?.mode === "pc" && vinted && !linked && real.length) out.push({ id: "relier", icon: Link2, tone: "info", title: "Aucun compte Vinted relié", detail: "Reliez votre compte pour publier et suivre messages, offres et ventes.", href: PAGES["vinted-compte"].href, cta: "Relier" });
+    // annonces anciennes : une republication à l'identique les fait remonter dans les résultats de Vinted
+    if (linked && vinted?.settings.connector === "assiste") {
+      const old = vinted.listings.filter((l) => l.status === "en_ligne" && l.url && articlesMap[l.articleId] && vinted.now - l.publishedAt >= 14 * 86_400_000).length;
+      if (old)
+        out.push({
+          id: "republier",
+          icon: RefreshCw,
+          tone: "action",
+          title: `${old} ${plural(old, "annonce")} en ligne depuis 2 semaines ou plus`,
+          detail: "Republiez-les à l'identique pour les faire remonter dans les résultats.",
+          href: `${PAGES["vinted-republier"].href}?anciennes=1`,
+          cta: "Republier",
+        });
+    }
     for (const a of alerts.filter((x) => x.kind === "dormant" || x.kind === "sans_favori"))
       out.push({ id: a.kind, icon: Lightbulb, tone: "info", title: a.title, detail: a.detail, href: "/stock?statut=en-ligne", cta: "Voir" });
     return out.slice(0, 5);
-  }, [ready, vinted, all, photosMap, toReview, counts, storage, real.length, extDays]);
+  }, [ready, vinted, all, articlesMap, photosMap, toReview, counts, storage, real.length, extDays]);
 
   return (
     <PageBody>

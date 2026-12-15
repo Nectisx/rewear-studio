@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import { CheckCircle2, CircleDashed, ExternalLink, LoaderCircle, MousePointerClick, RefreshCw, Square, Trash2, TriangleAlert, X } from "lucide-react";
+import { ArchiveRestore, CheckCircle2, CircleDashed, ExternalLink, LoaderCircle, MousePointerClick, RefreshCw, Square, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { articlePhotos, useStudio } from "@/lib/client/store";
 import { useVinted, useVintedPolling, vintedAction } from "@/lib/client/vinted";
 import { prepareVintedPhotos } from "@/lib/client/vinted-pro";
 import { dropTab, reserveTab, sendTab, vintedRunUrl } from "@/lib/client/open-vinted";
 import { stockOf } from "@/lib/stock";
-import type { Run, RunStep } from "@/lib/vinted/types";
+import type { Run, RunStep, VintedImport } from "@/lib/vinted/types";
 import { Button } from "../ui/button";
 import { Notice } from "../ui/primitives";
 import { PageBody, PageHeader } from "../shell/app-shell";
@@ -39,6 +39,8 @@ async function itemAction(articleId: string, step: "fait" | "passer") {
     toast.error(e instanceof Error ? e.message : "Action impossible.");
   }
 }
+
+type SortKey = "anciennes" | "recentes" | "vues" | "prix";
 
 const days = (t: number | null, now: number) => (t && now ? Math.max(0, Math.floor((now - t) / 86_400_000)) : null);
 
@@ -94,7 +96,7 @@ function ProgressCard({ run, onClose, now }: { run: Run; onClose: () => void; no
         </div>
       </div>
       <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/[0.07]" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label="Progression du lot">
-        <div className={clsx("h-full rounded-full transition-[width] duration-500", failed ? "bg-amber-300" : "bg-primary")} style={{ width: `${pct}%` }} />
+        <div className={clsx("h-full rounded-full transition-[width] duration-500", failed ? "bg-amber-300" : "bg-action shadow-[0_0_10px_rgb(69_230_255/0.5)]")} style={{ width: `${pct}%` }} />
       </div>
       <ol className="mt-3 grid gap-1">
         {run.items.map((i) => {
@@ -172,15 +174,31 @@ export function RepublishPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sélection lue dans l'adresse après l'hydratation
     if (id) setSel(new Set([id]));
   }, []);
+  // arrivée depuis l'accueil (« en ligne depuis 2 semaines ») : les anciennes sont cochées
+  const [askedOld, setAskedOld] = useState(false);
   const now = state?.now ?? 0;
+  const [sort, setSort] = useState<SortKey>("anciennes");
 
   const online = useMemo(() => {
     if (!state) return [];
-    return state.listings
-      .filter((l) => l.status === "en_ligne" && articles[l.articleId] && !articles[l.articleId].demo)
-      .map((l) => ({ l, a: articles[l.articleId] }))
-      .sort((x, y) => x.l.publishedAt - y.l.publishedAt);
-  }, [state, articles]);
+    const list = state.listings.filter((l) => l.status === "en_ligne" && articles[l.articleId] && !articles[l.articleId].demo).map((l) => ({ l, a: articles[l.articleId] }));
+    const views = (x: (typeof list)[number]) => stockOf(x.a).views ?? Number.MAX_SAFE_INTEGER;
+    return list.sort((x, y) =>
+      sort === "vues" ? views(x) - views(y) || x.l.publishedAt - y.l.publishedAt : sort === "prix" ? y.l.price - x.l.price : sort === "recentes" ? y.l.publishedAt - x.l.publishedAt : x.l.publishedAt - y.l.publishedAt,
+    );
+  }, [state, articles, sort]);
+  // sélections rapides : les annonces qui ont le plus besoin de remonter dans les résultats
+  const quick = useMemo(() => {
+    const old = online.filter((x) => x.l.url && (days(x.l.publishedAt, now) ?? 0) >= 14).map((x) => x.a.id);
+    const cold = online.filter((x) => x.l.url && stockOf(x.a).views !== null && (stockOf(x.a).views ?? 0) < 10 && (days(x.l.publishedAt, now) ?? 0) >= 3).map((x) => x.a.id);
+    return { old, cold };
+  }, [online, now]);
+  useEffect(() => {
+    if (askedOld || !quick.old.length || new URLSearchParams(window.location.search).get("anciennes") !== "1") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sélection demandée par l'adresse, une fois les annonces chargées
+    setAskedOld(true);
+    setSel(new Set(quick.old));
+  }, [askedOld, quick.old]);
 
   const assisted = !!state?.settings.account.linked && state.settings.connector === "assiste";
   const chosen = online.filter((x) => sel.has(x.a.id));
@@ -216,7 +234,7 @@ export function RepublishPage() {
       toast.success(`C'est parti : ${ids.length} article${ids.length > 1 ? "s" : ""}.`, {
         description: opened
           ? kind === "republier"
-            ? "Vinted s'est ouvert : l'extension supprime, remplit, puis vous cliquez seulement « Ajouter »."
+            ? "Vinted s'est ouvert : l'extension supprime, remplit et ajoute chaque annonce, avec une pause entre deux."
             : "Vinted s'est ouvert : l'extension supprime les annonces une à une."
           : "Le navigateur a bloqué l'onglet : cliquez « Ouvrir Vinted » ci-dessus.",
       });
@@ -243,7 +261,7 @@ export function RepublishPage() {
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
           <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" className="size-4 accent-[#1abb9c]" checked={allOn} onChange={(e) => setSel(e.target.checked ? new Set(online.map((x) => x.a.id)) : new Set())} disabled={!online.length || active} />
+            <input type="checkbox" className="size-4 accent-[var(--color-primary)]" checked={allOn} onChange={(e) => setSel(e.target.checked ? new Set(online.map((x) => x.a.id)) : new Set())} disabled={!online.length || active} />
             {online.length} annonce{online.length > 1 ? "s" : ""} en ligne
           </label>
           <div className="flex flex-wrap items-center gap-2">
@@ -278,6 +296,26 @@ export function RepublishPage() {
             )}
           </div>
         </div>
+        {online.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.06] px-4 py-2.5 text-[12.5px]">
+            <span className="text-fg-subtle">Cocher :</span>
+            <button type="button" className="focus-ring rounded-full border border-white/10 px-2.5 py-1 hover:border-primary/40 disabled:opacity-40" disabled={!quick.old.length || active} onClick={() => setSel(new Set(quick.old))} data-testid="sel-old">
+              En ligne depuis 14 j et plus ({quick.old.length})
+            </button>
+            <button type="button" className="focus-ring rounded-full border border-white/10 px-2.5 py-1 hover:border-primary/40 disabled:opacity-40" disabled={!quick.cold.length || active} onClick={() => setSel(new Set(quick.cold))} data-testid="sel-cold">
+              Moins de 10 vues ({quick.cold.length})
+            </button>
+            <label className="ml-auto flex items-center gap-2 text-fg-subtle">
+              Trier
+              <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="focus-ring rounded-md border border-white/10 bg-ink-850 px-2 py-1 text-fg" data-testid="rp-sort">
+                <option value="anciennes">Les plus anciennes</option>
+                <option value="recentes">Les plus récentes</option>
+                <option value="vues">Les moins vues</option>
+                <option value="prix">Prix décroissant</option>
+              </select>
+            </label>
+          </div>
+        )}
         {online.length === 0 ? (
           <p className="px-4 py-8 text-center text-[13px] text-fg-muted">Aucune annonce en ligne. Ouvrez votre dressing sur vinted.fr pour les retrouver ici.</p>
         ) : (
@@ -292,7 +330,7 @@ export function RepublishPage() {
                   <label className={clsx("flex items-center gap-3 px-4 py-2.5", noUrl || active ? "opacity-60" : "cursor-pointer hover:bg-white/[0.03]")}>
                     <input
                       type="checkbox"
-                      className="size-4 shrink-0 accent-[#1abb9c]"
+                      className="size-4 shrink-0 accent-[var(--color-primary)]"
                       checked={sel.has(a.id)}
                       disabled={noUrl || active}
                       onChange={(e) =>
@@ -326,8 +364,85 @@ export function RepublishPage() {
       </section>
       <p className="mt-3 text-[12px] text-fg-subtle">
         Un clic suffit : Vinted s&apos;ouvre, l&apos;extension supprime l&apos;ancienne annonce, remplit la nouvelle à l&apos;identique (photos, texte, prix, catégorie, marque, taille, état,
-        couleur, matière), clique « Ajouter » après 5 s (vous pouvez l&apos;arrêter) et passe seule à la suivante. Si un champ manque, elle s&apos;arrête et vous laisse finir. Vinted interdit les robots : gardez un rythme raisonnable.
+        couleur, matière, colis Petit), clique « Ajouter » après 5 s (vous pouvez l&apos;arrêter) et passe seule à la suivante. Si la catégorie ou l&apos;état manque, elle s&apos;arrête et vous laisse
+        finir. Vinted interdit les robots : gardez un rythme raisonnable.
       </p>
+      <ReimportCard />
     </PageBody>
   );
 }
+
+/**
+ * Annonces toujours en ligne sur Vinted dont l'article a été supprimé du stock : elles ne reviennent plus seules.
+ * « Réimporter » les remet dans le stock (photos, texte et informations relevés sur Vinted).
+ */
+function ReimportCard() {
+  const articles = useStudio((s) => s.articles);
+  const ready = useStudio((s) => s.ready && s.storage?.mode === "pc");
+  const [list, setList] = useState<VintedImport[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    void fetch("/api/vinted/imports", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { imports: [] }))
+      .then((d: { imports: VintedImport[] }) => alive && setList(d.imports))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [ready, tick]);
+  const gone = list.filter((r) => r.status === "en_ligne" && r.articleId && !articles[r.articleId]);
+  if (!gone.length) return null;
+  async function reimport(ids: string[]) {
+    setBusy(ids.length > 1 ? "all" : ids[0]);
+    try {
+      for (const itemId of ids) {
+        const r = await fetch("/api/vinted/imports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId, reimport: true }) });
+        if (!r.ok) throw new Error(`refus (${r.status})`);
+      }
+      toast.success(`${ids.length} annonce${ids.length > 1 ? "s" : ""} à réimporter`, { description: "Elles reviennent dans Stock, à l'étape « En ligne », d'ici quelques secondes." });
+      setTick((t) => t + 1);
+    } catch (e) {
+      toast.error("Réimportation impossible", { description: e instanceof Error ? e.message : undefined });
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <section className="card mt-6 p-4" data-testid="reimport">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold text-white">Encore sur Vinted, supprimées du stock</h2>
+          <p className="mt-0.5 text-[12.5px] text-fg-muted">Ces annonces sont toujours en ligne mais n&apos;ont plus d&apos;article dans REWEAR. Réimportez-les pour pouvoir les republier.</p>
+        </div>
+        {gone.length > 1 && (
+          <Button size="sm" variant="ghost" icon={<ArchiveRestore className="size-3.5" />} loading={busy === "all"} onClick={() => void reimport(gone.map((r) => r.itemId))}>
+            Tout réimporter ({gone.length})
+          </Button>
+        )}
+      </div>
+      <ul className="mt-3 divide-y divide-white/[0.05]">
+        {gone.map((r) => (
+          <li key={r.itemId} className="flex items-center gap-3 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13.5px] font-medium">{r.title}</span>
+              <span className="block text-[12px] text-fg-subtle">
+                {r.price.toLocaleString("fr-FR")} €{r.brand ? ` · ${r.brand}` : ""}
+                {r.size ? ` · ${r.size}` : ""}
+              </span>
+            </span>
+            <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-[12.5px] text-primary hover:underline">
+              Voir
+            </a>
+            <Button size="sm" variant="ghost" icon={<ArchiveRestore className="size-3.5" />} loading={busy === r.itemId} onClick={() => void reimport([r.itemId])}>
+              Réimporter
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
