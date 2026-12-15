@@ -23,7 +23,8 @@ Ordre de recherche :
 
 Règles :
 - Valeurs en centimètres, telles que la source les donne (une plage « 96-100 cm » reste une plage). Jamais d'invention, jamais de conversion approximative.
-- Noms de mesures courts en français (« Tour de poitrine », « Tour de taille », « Longueur », « Longueur de manche », « Entrejambe »…). 6 lignes au plus, les plus utiles à un acheteur.
+- Noms de mesures courts en français, tels qu'un acheteur les comprend : « Tour de poitrine », « Tour de taille », « Tour de hanches », « Tour de cuisse », « Longueur », « Longueur de manche », « Entrejambe »… 6 lignes au plus, les plus utiles.
+- Ne donne JAMAIS la stature (taille de la personne en cm) ni le poids : ce ne sont pas des mesures du vêtement.
 - size : la taille de la source à laquelle correspondent les mesures (ex. « M », « W32 », « 12 ans »).
 - source_name : le nom court de la source (ex. « Levi's », « Zalando »). source_url : l'adresse de la page.
 - Si la taille demandée n'existe pas dans la source, ou si tu doutes que ce soit la même marque ou le même type, réponds « aucune ».

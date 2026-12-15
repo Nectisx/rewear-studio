@@ -35,6 +35,18 @@ export async function geminiFetch(apiKey: string, url: string, init: RequestInit
 }
 
 async function call(apiKey: string, model: string, body: Record<string, unknown>, timeoutMs: number): Promise<GeminiResponse> {
+  // le service gratuit renvoie parfois « surchargé » (503) : deux nouvelles tentatives espacées
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await callOnce(apiKey, model, body, timeoutMs);
+    } catch (e) {
+      if (!(e instanceof ProviderError) || e.code !== "provider_down" || attempt >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+  }
+}
+
+async function callOnce(apiKey: string, model: string, body: Record<string, unknown>, timeoutMs: number): Promise<GeminiResponse> {
   let res: Response;
   try {
     res = await geminiFetch(apiKey, `${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
@@ -56,7 +68,7 @@ async function call(apiKey: string, model: string, body: Record<string, unknown>
       throw new ProviderError(`Clé Gemini refusée par Google (${msg.slice(0, 120) || s}). Recréez la clé dans Google AI Studio, dans un nouveau projet.`, "provider_auth", 502, false);
     if (s === 404) throw new ProviderError(`Modèle Gemini introuvable (${model}). Vérifiez GEMINI_MODEL.`, "provider_model", 502, false);
     if (s === 429) throw new ProviderError("Quota gratuit Gemini atteint pour le moment. Réessayez dans une minute (ou demain si la limite du jour est atteinte).", "provider_rate", 503, true);
-    if (s >= 500) throw new ProviderError("Gemini est surchargé ou indisponible. Réessayez.", "provider_down", 503, true);
+    if (s >= 500) throw new ProviderError(`Gemini est surchargé ou indisponible (${msg.slice(0, 100) || s}). Réessayez.`, "provider_down", 503, true);
     throw new ProviderError(`Requête refusée par Gemini (${msg.slice(0, 160)}).`, "provider_rejected", 502, false);
   }
   if (j.promptFeedback?.blockReason) throw new ProviderError("Gemini a refusé de traiter ces photos.", "provider_refusal", 502, false);

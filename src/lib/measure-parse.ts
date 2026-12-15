@@ -19,7 +19,8 @@ export function parseMeasureAnswer(text: string): MeasureAnswer | null {
       ? o.rows
           .map((r) => ({ label: str((r as { label?: unknown })?.label, 40) ?? "", value: str((r as { value?: unknown })?.value, 30) ?? "" }))
           // une mesure doit contenir un nombre (cm) : le reste est écarté
-          .filter((r) => r.label && /\d/.test(r.value))
+          // une mesure de vêtement tient sous 150 cm : au-delà, c'est la stature de la personne, écartée
+          .filter((r) => r.label && /\d/.test(r.value) && Math.max(...(r.value.match(/\d+(?:[.,]\d+)?/g) ?? ["0"]).map((n) => parseFloat(n.replace(",", ".")))) < 150 && !/stature|hauteur|poids/i.test(r.label))
           .map((r) => ({ label: r.label, value: /cm\b/i.test(r.value) ? r.value : `${r.value} cm` }))
           .slice(0, 8)
       : [];
