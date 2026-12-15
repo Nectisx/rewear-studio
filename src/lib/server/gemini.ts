@@ -77,7 +77,8 @@ export async function geminiJSON<T>(opts: { apiKey: string; model: string; syste
     systemInstruction: { parts: [{ text: opts.system }] },
     contents: [{ role: "user", parts: partsOf(opts.content) }],
   };
-  const gen = { maxOutputTokens: Math.max(opts.maxTokens, 2048), temperature: 0.3, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } };
+  // marge pour la réflexion interne des modèles Gemini 3, comptée dans les jetons de sortie
+  const gen = { maxOutputTokens: Math.max(opts.maxTokens * 3, 8192), temperature: 0.3, responseMimeType: "application/json" };
   let j: GeminiResponse;
   try {
     j = await call(opts.apiKey, opts.model, { ...base, generationConfig: { ...gen, responseJsonSchema: opts.schema } }, 90_000);
@@ -103,26 +104,111 @@ export async function geminiJSON<T>(opts: { apiKey: string; model: string; syste
   }
 }
 
-/** Mesures cherchées avec la recherche Google de Gemini. */
-export async function geminiMeasure(opts: { apiKey: string; model: string; system: string; ask: string }): Promise<{ answer: MeasureAnswer; searches: number }> {
-  const j = await call(
-    opts.apiKey,
-    opts.model,
-    {
-      systemInstruction: { parts: [{ text: opts.system }] },
-      contents: [{ role: "user", parts: [{ text: opts.ask }] }],
-      tools: [{ google_search: {} }],
-      generationConfig: { maxOutputTokens: 4096, temperature: 0.2 },
-    },
-    120_000,
-  );
-  const answer = parseMeasureAnswer(textOf(j));
-  if (!answer) throw new ProviderError("Réponse de recherche illisible.", "provider_format", 502, true);
-  // adresse de la source : celle citée par la recherche Google si le modèle n'en donne pas
-  const chunk = j.candidates?.[0]?.groundingMetadata?.groundingChunks?.find((c) => c.web?.uri)?.web;
-  if (answer.kind !== "aucune" && !answer.source_url && chunk?.uri) {
-    answer.source_url = chunk.uri;
-    answer.source_name = answer.source_name ?? chunk.title ?? null;
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+
+/** Recherche web gratuite (DuckDuckGo, version HTML) : adresses des premiers résultats. */
+async function webSearch(query: string): Promise<string[]> {
+  try {
+    const r = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, { headers: { "User-Agent": UA, "Accept-Language": "fr-FR,fr" }, signal: AbortSignal.timeout(12_000) });
+    if (!r.ok) return [];
+    const html = await r.text();
+    return [...html.matchAll(/class="result__a" href="([^"]+)"/g)]
+      .map((m) => {
+        try {
+          const u = new URL(m[1].replace(/&amp;/g, "&"), "https://duckduckgo.com");
+          return u.searchParams.get("uddg") ?? u.href;
+        } catch {
+          return "";
+        }
+      })
+      .filter((u) => /^https?:\/\//.test(u) && !/duckduckgo\.com\/y\.js|\/aclick/.test(u));
+  } catch {
+    return [];
   }
-  return { answer, searches: j.candidates?.[0]?.groundingMetadata ? 1 : 0 };
+}
+
+/** Texte lisible d'une page (tableaux gardés ligne par ligne), 20 000 caractères au plus. */
+async function pageText(url: string): Promise<string> {
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": UA, "Accept-Language": "fr-FR,fr" }, signal: AbortSignal.timeout(12_000), redirect: "follow" });
+    if (!r.ok || !/text\/html/.test(r.headers.get("content-type") ?? "")) return "";
+    const html = (await r.text()).slice(0, 800_000);
+    return html
+      .replace(/<(script|style|noscript|svg|head)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<\/(tr|p|div|li|h\d|table|br)>|<br\s*\/?>/gi, "\n")
+      .replace(/<\/(td|th)>/gi, " | ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&#39;|&rsquo;/g, "'")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n\s*\n+/g, "\n")
+      .trim()
+      .slice(0, 20_000);
+  } catch {
+    return "";
+  }
+}
+
+const slug = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+/**
+ * Mesures en ligne, gratuitement : recherche DuckDuckGo (site de la marque en priorité), lecture des pages,
+ * puis Gemini en extrait les mesures de la bonne taille. Rien n'est inventé : sans page utile, « aucune ».
+ */
+export async function geminiMeasure(opts: { apiKey: string; model: string; system: string; ask: string; q: { marque: string; type: string; taille: string; rayon?: string } }): Promise<{ answer: MeasureAnswer; searches: number }> {
+  const { marque, type, rayon } = opts.q;
+  const queries = [`${marque} guide des tailles ${type} ${rayon ?? ""}`.trim(), `${marque} ${type} mesures taille ${opts.q.taille}`];
+  const brand = slug(marque);
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  let searches = 0;
+  for (const query of queries) {
+    const found = await webSearch(query);
+    searches++;
+    // site de la marque d'abord, puis les autres (sans réseaux sociaux ni places de marché)
+    const ranked = found
+      .filter((u) => !/(facebook|instagram|pinterest|tiktok|youtube|vinted|leboncoin|ebay|amazon)\./i.test(u))
+      .sort((a, b) => Number(slug(new URL(b).hostname).includes(brand)) - Number(slug(new URL(a).hostname).includes(brand)));
+    for (const u of ranked) {
+      if (seen.has(u)) continue;
+      seen.add(u);
+      urls.push(u);
+    }
+    if (urls.some((u) => slug(new URL(u).hostname).includes(brand))) break;
+  }
+  const pages: { url: string; text: string }[] = [];
+  for (const u of urls.slice(0, 5)) {
+    const text = await pageText(u);
+    if (text.length > 300 && /\d{2}/.test(text)) pages.push({ url: u, text });
+    if (pages.length === 3) break;
+  }
+  if (!pages.length) return { answer: { kind: "aucune", source_url: null, source_name: null, size: null, rows: [] }, searches };
+  const content: AiPart[] = [
+    { type: "text", text: `${opts.ask}\n\nPages trouvées sur internet (utilise UNIQUEMENT ces pages, cite l'adresse de celle que tu utilises) :` },
+    ...pages.map((p, i) => ({ type: "text" as const, text: `--- Page ${i + 1} : ${p.url}\n${p.text}` })),
+  ];
+  const schema = {
+    type: "object",
+    properties: {
+      kind: { type: "string", enum: ["produit", "guide", "aucune"] },
+      source_url: { anyOf: [{ type: "string" }, { type: "null" }] },
+      source_name: { anyOf: [{ type: "string" }, { type: "null" }] },
+      size: { anyOf: [{ type: "string" }, { type: "null" }] },
+      rows: { type: "array", items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" } }, required: ["label", "value"], additionalProperties: false } },
+    },
+    required: ["kind", "source_url", "source_name", "size", "rows"],
+    additionalProperties: false,
+  };
+  const raw = await geminiJSON<unknown>({ apiKey: opts.apiKey, model: opts.model, system: opts.system, content, schema, maxTokens: 1500 });
+  const answer = parseMeasureAnswer(JSON.stringify(raw));
+  if (!answer) throw new ProviderError("Réponse de recherche illisible.", "provider_format", 502, true);
+  // la source doit être l'une des pages lues
+  if (answer.source_url && !pages.some((p) => p.url === answer.source_url)) answer.source_url = pages[0].url;
+  return { answer, searches };
 }

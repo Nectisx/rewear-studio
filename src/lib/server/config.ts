@@ -59,7 +59,14 @@ export function getConfig() {
         }
       : null,
     // Gemini (Google AI Studio) : gratuit, utilisé quand aucune clé Claude n'est enregistrée
-    gemini: geminiKey ? { apiKey: geminiKey, model: clean(env.GEMINI_MODEL) ?? "gemini-2.5-flash" } : null,
+    // gemini-3.5-flash-lite : gratuit, rapide, lit les photos (2.5 n'est plus ouvert aux nouveaux comptes)
+    gemini: geminiKey
+      ? {
+          apiKey: geminiKey,
+          model: clean(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
+          analysisModel: clean(env.GEMINI_ANALYSIS_MODEL) ?? clean(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
+        }
+      : null,
     photoroom: photoroomKey
       ? {
           apiKey: photoroomKey,

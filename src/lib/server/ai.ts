@@ -35,11 +35,11 @@ export function aiFor(cfg: ReturnType<typeof getConfig>) {
     return {
       name: "Gemini (Google)",
       free: true,
-      analysisModel: g.model,
+      analysisModel: g.analysisModel,
       writingModel: g.model,
       json: <T>(o: { kind: "analysis" | "writing"; system: string; content: AiPart[]; schema: Record<string, unknown>; maxTokens: number }) =>
-        geminiJSON<T>({ apiKey: g.apiKey, model: g.model, system: o.system, content: o.content, schema: o.schema, maxTokens: o.maxTokens }),
-      measure: (q: MeasureQuery) => geminiMeasure({ apiKey: g.apiKey, model: g.model, system: MEASURE_SYSTEM, ask: measureAsk(q) }),
+        geminiJSON<T>({ apiKey: g.apiKey, model: o.kind === "analysis" ? g.analysisModel : g.model, system: o.system, content: o.content, schema: o.schema, maxTokens: o.maxTokens }),
+      measure: (q: MeasureQuery) => geminiMeasure({ apiKey: g.apiKey, model: g.model, system: MEASURE_SYSTEM, ask: measureAsk(q), q }),
     };
   return null;
 }
